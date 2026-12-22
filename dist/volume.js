@@ -19,7 +19,15 @@ export function pose(x=0,y=0,amount=1) {
     const r=width/W
     return 'translateY('+SHIFT*r+'px) scale('+SCALE+') perspective('+D*r+'px) rotateX('+pitch+'rad) rotateY('+yaw+'rad) translateZ('+z*r+'px)'
   }
-  return {pitch,yaw,project,layer}
+  // Camera frame expressed in board coordinates at an off-axis point.
+  function basisAt(x,y,z){
+    const a=W/2-x-D*u*c,b=W/2-y+D*s,d=D*v*c-z
+    const norm=Math.hypot(a,b,d),ex=a/norm,ey=b/norm,ez=d/norm
+    const dot=v*ex+u*ez,q=Math.sqrt(1-dot*dot)
+    const rx=(v-dot*ex)/q,ry=-dot*ey/q,rz=(u-dot*ez)/q
+    return {eye:[ex,ey,ez],right:[rx,ry,rz],down:[ey*rz-ez*ry,ez*rx-ex*rz,ex*ry-ey*rx]}
+  }
+  return {pitch,yaw,project,layer,basisAt}
 }
 
 // Offset a convex polygon, replacing each corner by a circular fillet.

@@ -1,3 +1,4 @@
+import {steelBall} from './steel.js'
 import {stock,lid,varnish,brassCatch,placeCatch} from './finish.js'
 import {W,VIEW,contour,joinery,railCuts,pose,sideRenderer} from './volume.js'
 const PI=Math.PI,T=2*PI
@@ -186,6 +187,7 @@ export class Painter {
     c.restore()
     goal(c,...unit(g.end),k/110)
     this.lid=lid(this.stock,rails,border,rim,w,bed)
+    this.steel=steelBall(this.lid,c.canvas,this.height,w,g.radius*k)
     this.tilt(0,0,true)
   }
   ball(v,sink=0) {
@@ -198,21 +200,17 @@ export class Painter {
     const [x,y,scale]=this.view.project(cx,cy,radius)
     const r=radius*scale
     if(r>1){
+      // Cast the soft shadow onto the felt and anchor the dark core beneath
+      // the ball. Offsets are in the same world space as the reflected light.
       const [sx,sy]=this.view.project(cx,cy,0)
-      c.save();c.translate(sx+r*.09,sy+r*.045);c.scale(1,.88)
-      const shadow=stops(c.createRadialGradient(0,0,0,0,0,r*1.37),['#000f','#000a','#0007','#0000'])
-      disk(c,0,0,r*1.37,shadow);c.restore()
-      c.save();c.translate(x,y);c.scale(r/40,r/40)
-      disk(c,0,0,40,stops(c.createRadialGradient(-14,-18,2,-2,-2,42),['#ffc4a0','#ff7057','#ff4635','#ec271d','#bb1010','#7e100d']),'#6a190f',.9)
-      disk(c,-1,-1,38,null,'#ff8e6640',1.7)
-      c.save();c.rotate(v.angle)
-      disk(c,18,6,6,'rgba(253,119,79,.16)')
-      disk(c,24,10,2.6,'rgba(255,169,103,.19)')
-      c.restore()
-      c.beginPath();c.ellipse(-13,-20,10,5.7,-.58,0,T);c.fillStyle='#fff5d9';c.fill()
-      disk(c,-24,-10,3.1,'#ffdda8')
-      c.beginPath();c.arc(-1,0,34,.2,1.47);c.lineWidth=2.8;c.strokeStyle='#ff7e5669';c.stroke()
-      c.restore()
+      const [dx,dy]=this.view.project(cx+radius*.37,cy+radius*.42,0)
+      c.save()
+      c.translate(dx,dy);c.scale(1,Math.cos(this.view.pitch))
+      const shadow=stops(c.createRadialGradient(0,0,0,0,0,r*1.39),['#000c','#0009','#0004','#0000'])
+      disk(c,0,0,r*1.39,shadow);c.restore()
+      disk(c,sx,sy,r*1.12,stops(c.createRadialGradient(sx,sy,0,sx,sy,r*1.12),['#000f','#000b','#0006','#0000']))
+      disk(c,x,y,r+.9,'#030810c0')
+      this.steel(c,this.view,cx,cy,radius,x,y,r,v)
     }
     const [fx,fy,fs]=this.view.project(...this.unit(g.end),0)
     flag(c,fx,fy,fs*k/110)

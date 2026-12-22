@@ -99,14 +99,14 @@ function selectLevel(i){
   game=maze(i);ball=newBall(game);elapsed=0
   markLevel();time()
   painter.board(game);painter.ball(ball)
-  $('board').setAttribute('aria-label','第 '+(i+1)+' 关，红球从左上角出发，滚进右下角的旗洞即可过关')
+  $('board').setAttribute('aria-label','第 '+(i+1)+' 关，钢珠从左上角出发，滚进右下角的旗洞即可过关')
 }
 function resume(){
   if(!device.neutral||device.angle!==screenAngle())return idle(true)
   mode='running';prev=performance.now()
   levels.forEach(b=>b.disabled=false)
   $('idle').hidden=true;$('playing').hidden=false
-  $('tip').textContent='倾斜手机，让红球滚进右下角的旗洞'
+  $('tip').textContent='倾斜手机，让钢珠滚进右下角的旗洞'
   request=requestAnimationFrame(update)
 }
 function pause(){
@@ -162,7 +162,7 @@ $('start').onclick=()=>calibrate(wasPlaying)
 $('recenter').onclick=()=>calibrate(true)
 $('reset').onclick=()=>{
   pause()
-  message({title:'重开本关？',info:'红球将回到起点，计时归零。',icon:'refresh',action:'重新开始',run:()=>{
+  message({title:'重开本关？',info:'钢珠将回到起点，计时归零。',icon:'refresh',action:'重新开始',run:()=>{
     elapsed=0;time();ball=newBall(game);painter.ball(ball);resume()
   },second:'继续游戏',other:resume,cancel:resume})
 }
@@ -176,7 +176,7 @@ $('help').onclick=()=>{
   if(mode==='calibrating')idle(wasPlaying)
   pause()
   const back=()=>{if(active)resume()}
-  message({title:'怎么玩',info:'<p><b>校准</b>　用舒服的角度握住手机，屏幕略朝上。点击校准，允许访问运动与方向，保持片刻静止。</p><p><b>滚球</b>　向前倾，球往屏幕上方滚；向后倾，球往下滚。左右同理。倾斜越大，滚得越快。</p><p><b>过关</b>　让红球滚入右下角的旗洞。换了握姿时，重新校准可以保留当前位置。</p>',action:active?'继续游戏':'知道了',run:back,cancel:back})
+  message({title:'怎么玩',info:'<p><b>校准</b>　用舒服的角度握住手机，屏幕略朝上。点击校准，允许访问运动与方向，保持片刻静止。</p><p><b>滚球</b>　向前倾，球往屏幕上方滚；向后倾，球往下滚。左右同理。倾斜越大，滚得越快。</p><p><b>过关</b>　让钢珠滚入右下角的旗洞。换了握姿时，重新校准可以保留当前位置。</p>',action:active?'继续游戏':'知道了',run:back,cancel:back})
 }
 function update(now){
   if(mode!=='running')return
