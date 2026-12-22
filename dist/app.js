@@ -8,7 +8,10 @@ stars($('dust'))
 const levels=[...$('levels').children]
 const modal=$('modal'), close=$('close'), ok=$('ok'), extra=$('extra')
 const device=new Motion()
-const painter=new Painter($('tray'),$('marble'))
+const veneer=new Image()
+veneer.src='walnut.webp'
+await veneer.decode().catch(()=>{})
+const painter=new Painter($('tray'),$('marble'),veneer)
 const get = key => {try{return localStorage.getItem('tilt.v1.'+key)}catch{return null}}
 const set = (key,v) => {try{localStorage.setItem('tilt.v1.'+key,v)}catch{}}
 // Keep the unchanged first maze's record and leave previous courses intact.

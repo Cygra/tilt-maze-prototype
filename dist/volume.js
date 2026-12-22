@@ -2,9 +2,9 @@
 // Positive z is toward the viewer. The two textured horizontal planes use
 // the same pinhole projection as the mesh and marble.
 export const W=1100, VIEW=W*1.1
-const D=3940, SCALE=.98, SHIFT=-37, RAD=Math.PI/180
+const D=3940, SCALE=.98, SHIFT=-44, RAD=Math.PI/180
 export function pose(x=0,y=0,amount=1) {
-  const pitch=(19.5-7.5*y*amount)*RAD, yaw=7.5*x*amount*RAD
+  const pitch=(21-7.5*y*amount)*RAD, yaw=7.5*x*amount*RAD
   const s=Math.sin(pitch),c=Math.cos(pitch),u=Math.sin(yaw),v=Math.cos(yaw)
   function project(x,y,z,out=[]) {
     x-=W/2;y-=W/2
@@ -51,16 +51,43 @@ function capsule(a,b,r) {
   }
   return coords
 }
-export function joinery(g,border,unit,rim,w,height){
+// Adjacent collinear wall cells are made from a single piece of wood.
+// Round only the actual ends, so a long rail has no scallops or texture seams.
+export function railCuts(g,unit){
+  const groups=new Map()
+  for(const wall of g.walls){
+    let a=unit(wall.a),b=unit(wall.b)
+    let dx=b[0]-a[0],dy=b[1]-a[1]
+    const len=Math.hypot(dx,dy)
+    if(dx<-.0001 || (Math.abs(dx)<.0001 && dy<0)){
+      ;[a,b]=[b,a]
+      dx=-dx;dy=-dy
+    }
+    dx/=len;dy/=len
+    const key=[dx,dy,a[0]*dy-a[1]*dx].map(v=>Math.round(v*1e4)).join(':')
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key).push({a,b,pos:a[0]*dx+a[1]*dy})
+  }
+  const rails=[]
+  for(const group of groups.values()){
+    let rail=null
+    for(const {a,b} of group.sort((i,j)=>i.pos-j.pos)){
+      if(rail&&Math.hypot(rail.b[0]-a[0],rail.b[1]-a[1])<.001)rail.b=b
+      else {rail={a,b};rails.push(rail)}
+    }
+  }
+  return rails.sort((a,b)=>Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1])-Math.hypot(b.b[0]-b.a[0],b.b[1]-b.a[1]))
+}
+export function joinery(g,border,unit,rim,w,height,rails=railCuts(g,unit)){
   const bands=[]
-  const ring=(offset,z)=>({points:contour(border,rim+offset,rim+20+offset),z})
+  const ring=(offset,z)=>({points:contour(border,rim+offset,rim*.79+offset),z})
   // Stepped walnut base, narrow brass stringing, recessed joint and lid.
   const profile=[
-    [-9,-186],[-3,-180,'#67341b'],[0,-174,'#975025'],
-    [0,-154,'#854420'],[0,-151,'#431e10'],[0,-143,'#edb569',1],
-    [0,-139,'#5e2e14'],[0,-27,'#974d24'],[-2,-18,'#5b2b12'],
-    [-3,-14,'#2e160c'],[-1,-11,'#48210c'],[0,-7,'#b96c35'],
-    [0,height-5,'#b66935'],[-2,height,'#df9950']
+    [-11,-220],[-6,-218,'#341608'],[-2,-214,'#6b351c'],
+    [0,-208,'#914b24'],[0,-199,'#572812'],[0,-195,'#452008'],
+    [0,-190,'#dea353',1],[0,-187,'#36180d'],[0,-70,'#8f4621'],
+    [-3,-65,'#562913'],[-5,-60,'#220e08'],[-1,-56,'#723519'],
+    [0,-51,'#af6032'],[0,height-6,'#a45528'],[-2,height,'#c27b44']
   ]
   let outer=ring(...profile[0])
   for(const [offset,z,color,metal] of profile.slice(1)){
@@ -70,8 +97,8 @@ export function joinery(g,border,unit,rim,w,height){
   }
   const inner=contour(border,-w,Math.max(6,22-w)).reverse()
   const wall=(points,color)=>bands.push({lo:{points,z:-.4},hi:{points,z:height},color})
-  wall(inner,'#9a4d24')
-  for(const q of g.walls)wall(capsule(unit(q.a),unit(q.b),w),'#ad622d')
+  wall(inner,'#80401e')
+  for(const {a,b} of rails)wall(capsule(a,b,w),'#ad632c')
   // Reuse the geometry and the projection buffers until the course changes.
   const rows=[...new Set(bands.flatMap(b=>[b.lo,b.hi]))]
   for(const row of rows)row.screen=row.points.map(()=>new Float32Array(4))
@@ -88,7 +115,7 @@ export function joinery(g,border,unit,rim,w,height){
       end+=len
       const nx=dy/len,ny=-dx/len
       const shine=Math.pow(Math.max(0,-.54*nx+.84*ny),14)
-      const base=.96-.32*nx-.075*ny+shine*(band.metal ? .74 : .2)
+      const base=1.03-.34*nx-.065*ny+shine*(band.metal ? .74 : .2)
       faces.push({a:lo[i],f:lo[j],e:hi[j],d:hi[i],r,g,b,base,nx,band,end,len})
     }
   }
@@ -102,7 +129,7 @@ export function drawFaces(mesh,view,visit) {
   }
   for(const {a,f,e,d,r,g,b,base,nx,band,end,len} of mesh.faces){
     if((f[0]-a[0])*(d[1]-a[1])-(f[1]-a[1])*(d[0]-a[0]) <= .006)continue
-    const k=base+view.yaw*.55*nx
+    const k=base+view.yaw*.55*nx+.38*(view.pitch-.365)
     visit(a,f,e,d,r*k,g*k,b*k,band,end,len)
   }
 }
@@ -126,7 +153,7 @@ varying vec2 st;
 uniform sampler2D grain;
 void main(){
   float fiber=texture2D(grain,st).g;
-  gl_FragColor=vec4(col*(0.48+fiber*0.82),1.0);
+  gl_FragColor=vec4(col*(0.24+fiber*1.28),1.0);
 }`
 function accelerated(gl,wood){
   const program=gl.createProgram()
@@ -161,8 +188,9 @@ function accelerated(gl,wood){
   function add(a,f,e,d,r,g,b,band,end,len) {
     const left=(end-len)/1024,right=end/1024
     const top=.24-band.hi.z/860,base=.24-band.lo.z/860
-    point(a,r,g,b,left,base);point(f,r,g,b,right,base);point(e,r,g,b,right,top)
-    point(a,r,g,b,left,base);point(e,r,g,b,right,top);point(d,r,g,b,left,top)
+    const shade=band.timber ? (band.metal ? .95 : .81) : .56
+    point(a,r*shade,g*shade,b*shade,left,base);point(f,r*shade,g*shade,b*shade,right,base);point(e,r,g,b,right,top)
+    point(a,r*shade,g*shade,b*shade,left,base);point(e,r,g,b,right,top);point(d,r,g,b,left,top)
   }
   return (bands,view)=>{
     if(data.length<bands.faces.length*42)data=new Float32Array(bands.faces.length*42)
@@ -177,13 +205,25 @@ function software(canvas,wood){
   const c=canvas.getContext('2d')
   const pattern=c.createPattern(wood,'repeat')
   c.lineJoin='round';c.lineWidth=.9
-  function paint(a,f,e,d,r,g,b,band) {
+  function paint(a,f,e,d,r,g,b,band,end,len) {
     c.fillStyle=c.strokeStyle='rgb('+Math.round(r)+','+Math.round(g)+','+Math.round(b)+')'
     c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(f[0],f[1]);c.lineTo(e[0],e[1]);c.lineTo(d[0],d[1]);c.closePath()
+    if(len>22&&!band.metal){
+      const light=c.createLinearGradient(d[0],d[1],a[0],a[1])
+      const shade=band.timber ? .64 : .51
+      light.addColorStop(0,c.fillStyle)
+      light.addColorStop(1,'rgb('+Math.round(r*shade)+','+Math.round(g*shade)+','+Math.round(b*shade)+')')
+      c.fillStyle=light
+    }
     c.stroke();c.fill()
-    if(band.timber&&!band.metal){
-      c.globalCompositeOperation='multiply';c.globalAlpha=.5
-      c.fillStyle=pattern;c.fill();c.globalAlpha=1;c.globalCompositeOperation='source-over'
+    if(len>22&&!band.metal){
+      c.save();c.clip()
+      const h=Math.max(1,band.hi.z-band.lo.z)
+      c.transform((f[0]-a[0])/len,(f[1]-a[1])/len,(a[0]-d[0])/h,(a[1]-d[1])/h,d[0],d[1])
+      c.translate(-(end-len),-327+band.hi.z)
+      c.globalCompositeOperation='overlay';c.globalAlpha=.65
+      c.fillStyle=pattern;c.fillRect(end-len-1,326-band.hi.z,len+2,h+2)
+      c.restore()
     }
   }
   return (bands,view)=>{

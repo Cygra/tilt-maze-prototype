@@ -1,4 +1,5 @@
-import {W,VIEW,contour,joinery,pose,sideRenderer} from './volume.js'
+import {stock,lid,varnish,brassCatch,placeCatch} from './finish.js'
+import {W,VIEW,contour,joinery,railCuts,pose,sideRenderer} from './volume.js'
 const PI=Math.PI,T=2*PI
 const CX=W/2,CY=CX
 const stops=(g,colors)=>{colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));return g}
@@ -27,9 +28,7 @@ function texture(c) {
   a.putImageData(image,0,0)
   return c.createPattern(tile,'repeat')
 }
-// Growth rings and long fibres are generated once, then shared across the
-// face, the raised rails and the extruded case. A power-of-two tile allows
-// repeat wrapping on WebGL 1 as well as mip filtering on narrow side faces.
+// Use a local walnut-like grain if the image cannot be decoded.
 function wood() {
   const plank=document.createElement('canvas')
   const n=1024
@@ -49,7 +48,7 @@ function wood() {
     const ring=Math.pow(.5+.5*Math.sin(t*.67+1.3*grain),6)
     const k=grain*14+bands*21+pores*10+noise(x*.03,t*.15)*7-ring*24+(rnd()-.5)*17
     const i=4*(x+y*n)
-    p[i]=217+.73*k;p[i+1]=148+k;p[i+2]=81+.91*k;p[i+3]=255
+    p[i]=126+1.09*k;p[i+1]=72+.91*k;p[i+2]=44+.65*k;p[i+3]=255
   }
   c.putImageData(img,0,0)
   return plank
@@ -59,16 +58,6 @@ function polygon(points,pad,round) {
   contour(points,pad,round).forEach(([x,y],i)=> i?p.lineTo(x,y):p.moveTo(x,y))
   p.closePath()
   return p
-}
-function fastener(c,x,y,r,angle){
-  c.save();c.translate(x,y)
-  disk(c,0,1,r+2,'#ae622d','#ffe0a0',2)
-  disk(c,0,0,r,stops(c.createLinearGradient(0,-r,0,r),['#fff2bd','#e9b669','#a55727']),'#965529',1.7)
-  disk(c,-.3,-1,r*.78,stops(c.createLinearGradient(0,-r,0,r),['#fbe7b0','#d49952']))
-  c.rotate(angle)
-  const path=new Path2D();path.moveTo(-r*.58,0);path.lineTo(r*.58,0)
-  stroke(c,path,'#ffdc90',r*.31,1.7);stroke(c,path,'#935726',r*.29)
-  c.restore()
 }
 function stamp(c,x,y,s){
   c.save();c.translate(x,y);c.scale(s,s)
@@ -80,8 +69,10 @@ function stamp(c,x,y,s){
 }
 function goal(c,x,y,s) {
   c.save();c.translate(x,y);c.scale(s,s)
-  disk(c,0,1.3,36,'#113d34','#092e28',2)
-  disk(c,0,0,34,stops(c.createLinearGradient(0,-34,0,34),['#ffdc79','#ffe6a1','#c98131']))
+  disk(c,0,1.3,36,'#10251d','#061d17',2)
+  const brass=stops(c.createLinearGradient(-24,-26,27,25),['#683211','#ffe4a0','#b87525','#ffebb5','#efc469','#a7661e','#fff9d5','#9d5613'])
+  disk(c,0,0,35,brass,'#3b1e0b',1.4)
+  disk(c,0,0,32,null,'#804115',1.1)
   disk(c,0,0,28.6,stops(c.createLinearGradient(0,-28,0,28),['#020d0d','#061b1b','#103c36']),'#8b5224',1.7)
   disk(c,0,1.3,25.6,null,'rgba(0,0,0,.4)',3)
   c.restore()
@@ -106,12 +97,12 @@ function flag(c,x,y,s){
 // visible sizes with the exact same transform used for the board.
 export function boardMetrics(g) {
   const extent=Math.max(...g.border.map(p=>p[0]))
-  const rim=g.level<2 ? 43:36
+  const rim=g.level<2 ? 59:49
   const scale=(W/2-16-rim)/extent
   return {rim,scale,diameter:2*g.radius*scale/W}
 }
 export class Painter {
-  constructor(under,over) {
+  constructor(under,over,veneer) {
     this.c=under.getContext('2d')
     this.f=document.getElementById('face').getContext('2d')
     this.b=over.getContext('2d')
@@ -120,9 +111,10 @@ export class Painter {
       c.canvas.width=c.canvas.height=c===this.b?VIEW:W
       c.lineCap=c.lineJoin='round'
     }
-    this.wood=wood()
+    this.stock=stock(veneer?.naturalWidth ? veneer : wood())
+    this.catchPlate=brassCatch()
     this.noise=texture(this.c)
-    this.sides=sideRenderer(document.getElementById('solid'),this.wood)
+    this.sides=sideRenderer(document.getElementById('solid'),this.stock.grain)
     this.tx=this.ty=0
     this.width=this.host.getBoundingClientRect().width
     this.reduce=matchMedia('(prefers-reduced-motion:reduce)')
@@ -142,6 +134,10 @@ export class Painter {
     const view=this.view=pose(x,y,this.reduce.matches ? .3 : 1)
     this.c.canvas.style.transform=view.layer(0,this.width)
     this.f.canvas.style.transform=view.layer(this.height,this.width)
+    if(force||Math.abs(x-this.shineX)+Math.abs(y-this.shineY)>.045){
+      this.shineX=x;this.shineY=y
+      varnish(this.f,this.lid,x,y)
+    }
     this.sides(this.bands,view)
     this.moved=true
     if(force&&this.last)this.ball(this.last,this.sink)
@@ -156,10 +152,11 @@ export class Painter {
     const unit=this.unit=([x,y])=>[x*k+CX,y*k+CY]
     const border=g.border.map(unit), w=g.wr*k
     this.height=Math.max(10,k*.165)
-    const outer=polygon(border,rim-2,rim+18),bed=polygon(border,0,22)
-    const inner=polygon(border,-w,Math.max(6,22-w))
-    this.bands=joinery(g,border,unit,rim,w,this.height)
-    fill(c,bed,stops(c.createRadialGradient(395,320,48,CX,CY,735),['#20594e','#184b44','#103936','#0c2f2e']))
+    const bed=polygon(border,0,22)
+    const rails=railCuts(g,unit)
+    this.front=Math.max(...border.map(p=>p[1]))+rim
+    this.bands=joinery(g,border,unit,rim,w,this.height,rails)
+    fill(c,bed,stops(c.createRadialGradient(395,320,48,CX,CY,735),['#245d51','#194d44','#103c34','#0a2e27']))
     c.save();c.clip(bed)
     c.fillStyle=this.noise;c.fillRect(0,0,W,W)
     const indices=g.level===0 ? [13,29,4] : g.links.map((l,i)=>l.length===1?i:-1).filter(i=>i>1&&i<g.links.length-2)
@@ -175,63 +172,27 @@ export class Painter {
     disk(c,sx,sy,k*.303,'rgba(5,32,26,.12)','rgba(243,211,132,.33)',2.5)
     if(!g.level)for(let i=0;i<3;i++)disk(c,sx+(.49+i*.2)*k,sy,k*(.042-i*.008),['#ffe3a3bf','#ffe3a38a','#ffe3a35c'][i])
     const path=new Path2D()
-    for (const wall of g.walls) {
-      path.moveTo(...unit(wall.a));path.lineTo(...unit(wall.b))
+    for (const wall of rails) {
+      path.moveTo(...wall.a);path.lineTo(...wall.b)
     }
     // Recessed pocket shadows are baked once per course, including the
     // contact area on both sides of each timber rail.
     for (const p of [path,bed]){
-      c.shadowColor='#031817dc';c.shadowBlur=w*1.25;c.shadowOffsetY=w*.58;c.shadowOffsetX=w*.31
+      c.shadowColor='#03140fcb';c.shadowBlur=this.height*.76;c.shadowOffsetY=this.height*.47;c.shadowOffsetX=this.height*.25
       stroke(c,p,'#111b17',2*w+1)
-      c.shadowColor='#040b0adc';c.shadowBlur=w*.42;c.shadowOffsetY=w*.27;c.shadowOffsetX=w*.1
+      c.shadowColor='#020605e0';c.shadowBlur=this.height*.36;c.shadowOffsetY=this.height*.22;c.shadowOffsetX=this.height*.13
       stroke(c,p,'#24170c',2*w)
     }
     c.restore()
     goal(c,...unit(g.end),k/110)
-    const oak=f.createPattern(this.wood,'repeat')
-    const glint=stops(f.createLinearGradient(0,0,W,W),['#fff3bf80','#ef9c4d14','#71381038'])
-    const frame=new Path2D(outer);frame.addPath(inner)
-    // Rails have a lighter maple face so even the last course reads easily.
-    f.save();f.clip(bed)
-    stroke(f,path,'#ad5e25',2*w+.5)
-    stroke(f,path,'#ffe2a1',2*w-.5,-.85)
-    stroke(f,path,oak,2*w-3)
-    stroke(f,path,'#ffe0a780',2*w-3)
-    stroke(f,path,glint,2*w-3)
-    stroke(f,path,this.noise,2*w-3)
-    f.restore()
-    f.save();f.clip(frame,'evenodd')
-    f.fillStyle=oak;f.fillRect(0,0,W,W)
-    // Mitred frame. Turn the grain parallel to each board edge.
-    for(let i=0;i<border.length;i++) {
-      const [x,y]=border[i],[a,b]=border[(i+1)%border.length]
-      const q=new Path2D()
-      q.moveTo(CX,CY);q.lineTo(2*x-CX,2*y-CY);q.lineTo(2*a-CX,2*b-CY);q.closePath()
-      f.save();f.clip(q);f.translate(x,y);f.rotate(Math.atan2(b-y,a-x));f.fillRect(-2*rim,-2*rim,W+rim*3,4*rim)
-      f.restore()
-      const seam=new Path2D();seam.moveTo(CX,CY);seam.lineTo(2*x-CX,2*y-CY)
-      stroke(f,seam,'#53200599',1.35)
-    }
-    f.fillStyle=glint;f.fillRect(0,0,W,W)
-    f.fillStyle=this.noise;f.fillRect(0,0,W,W)
-    stroke(f,outer,'#9d5626',7)
-    stroke(f,polygon(border,rim-6,rim+14),'#ffdc9299',4)
-    stroke(f,polygon(border,rim-11,rim+9),'#582506a1',2.6)
-    stroke(f,polygon(border,rim-12.8,rim+7.2),'#ffe4a1db',1.5)
-    stroke(f,inner,'#9b4f1b',5)
-    stroke(f,polygon(border,3-w,Math.max(9,25-w)),'#ffdc8a',2)
-    stroke(f,polygon(border,8-w,Math.max(14,30-w)),'#76330677',2.4)
-    f.restore()
-    for(const [x,y] of border) {
-      const dx=x-CX,dy=y-CY,dist=Math.hypot(dx,dy),off=(rim-w)*.49
-      fastener(f,x+off*dx/dist,y+off*dy/dist,Math.min(12.2,(w+rim)*.218),dx*dy>0?-.82:.7)
-    }
+    this.lid=lid(this.stock,rails,border,rim,w,bed)
     this.tilt(0,0,true)
   }
   ball(v,sink=0) {
     const c=this.b,g=this.g,k=this.k
     this.last=v;this.sink=sink;this.moved=false
     c.clearRect(0,0,VIEW,VIEW)
+    placeCatch(c,this.catchPlate,this.view,this.front)
     const [cx,cy]=this.unit([v.x,v.y])
     const radius=g.radius*k*(1-sink)
     const [x,y,scale]=this.view.project(cx,cy,radius)
