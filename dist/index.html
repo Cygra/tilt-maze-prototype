@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#b5ece1">
+<meta name="theme-color" content="#090c13">
 <meta name="description" content="握稳手机校准角度，轻轻倾斜，让红色弹珠滚入格子旗标记的终点。五关重力迷宫挑战。">
 <title>重力迷宫</title>
 <link rel="icon" href="emblem.svg">
@@ -25,6 +25,7 @@
   <symbol id="cup" viewBox="0 0 32 32"><path d="M8 5h16c0 7.6-1.5 15-8 15S8 12.6 8 5ZM16 20v5m-5 2h10M8 8H4c0 5.5 2 7 6 7m14-7h4c0 5.5-2 7-6 7"/></symbol>
 </svg>
 <div id="scene">
+  <canvas id="dust" aria-hidden="true"></canvas>
   <header>
     <h1><img src="emblem.svg" width="42" height="42" alt="">重力迷宫</h1>
     <div class="tools">
@@ -44,8 +45,12 @@
       <div class="clock"><svg aria-hidden="true"><use href="#timer"/></svg><time id="clock" role="timer" aria-label="本关用时">00:00</time></div>
     </div>
     <div id="board" role="img" aria-label="重力迷宫，红球从左上角出发，到达右下角的格子旗即可过关">
-      <canvas id="tray"></canvas>
-      <canvas id="marble"></canvas>
+      <div id="float">
+        <canvas id="tray"></canvas>
+        <canvas id="solid"></canvas>
+        <canvas id="face"></canvas>
+        <canvas id="marble"></canvas>
+      </div>
     </div>
     <section id="actions" aria-label="游戏操作">
       <div class="row" id="idle">

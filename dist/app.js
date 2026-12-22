@@ -1,8 +1,10 @@
+import {stars} from './space.js'
 import {maze,sizes,newBall,step} from './world.js'
 import {Motion,screenAngle} from './motion.js'
 import {Painter} from './board.js'
 
 const $ = id => document.getElementById(id)
+stars($('dust'))
 const levels=[...$('levels').children]
 const modal=$('modal'), close=$('close'), ok=$('ok'), extra=$('extra')
 const device=new Motion()
@@ -78,6 +80,8 @@ function markLevel() {
 }
 function idle(preserve=false){
   mode='idle'
+  $('float').classList.remove('still')
+  if(preserve)painter.tilt(0,0,true)
   device.off()
   cancelAnimationFrame(request)
   wasPlaying=preserve
@@ -121,6 +125,8 @@ levels.forEach((btn,i)=>btn.onclick=()=>askSwitch(i))
 function calibrate(preserve=false){
   pause();wasPlaying=preserve
   mode='calibrating'
+  $('float').classList.add('still')
+  painter.tilt(0,0,true)
   $('idle').hidden=false;$('playing').hidden=true
   const start=$('start')
   start.querySelector('span').textContent='正在校准'
@@ -175,6 +181,7 @@ function update(now){
   const dt=Math.max(0,Math.min((now-prev)/1000,.08))
   elapsed+=Math.max(0,(now-prev)/1000);prev=now;time()
   const [x,y]=device.input(dt)
+  painter.tilt(x,y)
   const n=Math.max(1,Math.ceil(dt*155))
   const ox=ball.x,oy=ball.y
   for(let i=0;i<n;i++){
@@ -184,7 +191,7 @@ function update(now){
       lastSound=now;note(430+impact*19,.095,.013*impact,0,.48)
     }
   }
-  if(ox!==ball.x||oy!==ball.y)painter.ball(ball)
+  if(painter.moved||ox!==ball.x||oy!==ball.y)painter.ball(ball)
   request=requestAnimationFrame(update)
 }
 function finish(now){
