@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b5ece1">
+<meta name="description" content="握稳手机校准角度，轻轻倾斜，让红色弹珠滚入格子旗标记的终点。五关重力迷宫挑战。">
+<title>重力迷宫</title>
+<link rel="icon" href="emblem.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg aria-hidden="true" class="sprites" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="volume" viewBox="0 0 24 24"><path d="M11 4 5.8 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.8l5.2 4z" fill="currentColor" stroke-width="1.4"/><path d="M15.2 8a6 6 0 0 1 0 8M18.4 4.8a10 10 0 0 1 0 14.4"/></symbol>
+  <symbol id="muted" viewBox="0 0 24 24"><path d="M11 4 5.8 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.8l5.2 4z" fill="currentColor" stroke-width="1.4"/><path d="m16 9 5 6m0-6-5 6"/></symbol>
+  <symbol id="helpIcon" viewBox="0 0 24 24"><path d="M6.9 7.2c.6-6.2 11.5-5.6 10.4.5-.5 3.1-5.4 3.5-5.4 7" stroke-width="3.1"/><circle cx="11.9" cy="20" r="1.8" stroke="none" fill="currentColor"/></symbol>
+  <symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4M12 2v3.2M18 7.7l1.8-1.8M12 14l2.5-4"/></symbol>
+  <symbol id="device" viewBox="0 0 32 32">
+    <g transform="rotate(16 16 16)"><rect x="9" y="4" width="14" height="24" rx="3"/><path d="M14.5 24H17.5"/></g>
+    <path d="M5.8 7.5C4 9.5 3 12.4 3.2 15M26.2 24.5c1.8-2 2.8-4.9 2.6-7.5"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M4.2 9a8.3 8.3 0 1 1-.2 5M4 4v5.4h5.4"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" stroke-width="4.5"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></symbol>
+  <symbol id="cup" viewBox="0 0 32 32"><path d="M8 5h16c0 7.6-1.5 15-8 15S8 12.6 8 5ZM16 20v5m-5 2h10M8 8H4c0 5.5 2 7 6 7m14-7h4c0 5.5-2 7-6 7"/></symbol>
+</svg>
+<div id="scene">
+  <header>
+    <h1><img src="emblem.svg" width="42" height="42" alt="">重力迷宫</h1>
+    <div class="tools">
+      <button class="round" id="sound" aria-label="关闭音效" title="关闭音效"><svg><use href="#volume"/></svg></button>
+      <button class="round" id="help" aria-label="玩法说明" title="玩法说明"><svg><use href="#helpIcon"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <div class="status">
+      <nav aria-label="选择关卡" id="levels">
+        <button aria-label="第 1 关" aria-current="step">1</button>
+        <button aria-label="第 2 关">2</button>
+        <button aria-label="第 3 关">3</button>
+        <button aria-label="第 4 关">4</button>
+        <button aria-label="第 5 关">5</button>
+      </nav>
+      <div class="clock"><svg aria-hidden="true"><use href="#timer"/></svg><time id="clock" role="timer" aria-label="本关用时">00:00</time></div>
+    </div>
+    <div id="board" role="img" aria-label="重力迷宫，红球从左上角出发，到达右下角的格子旗即可过关">
+      <canvas id="tray"></canvas>
+      <canvas id="marble"></canvas>
+    </div>
+    <section id="actions" aria-label="游戏操作">
+      <div class="row" id="idle">
+        <button class="primary" id="start"><svg aria-hidden="true"><use href="#device"/></svg><span>校准并开始</span></button>
+      </div>
+      <div class="row" id="playing" hidden>
+        <button class="aux" id="reset"><svg><use href="#refresh"/></svg>重开</button>
+        <button class="primary" id="recenter"><svg><use href="#target"/></svg>重新校准</button>
+        <button class="aux" id="hold"><svg><use href="#pause"/></svg>暂停</button>
+      </div>
+      <p id="tip" role="status">用舒适的角度握稳手机，再点击校准</p>
+    </section>
+  </main>
+</div>
+<dialog id="modal" aria-labelledby="heading" aria-describedby="info">
+  <button class="close" id="close" aria-label="关闭"><svg><use href="#cross"/></svg></button>
+  <div class="badge"><svg aria-hidden="true"><use href="#device"/></svg></div>
+  <h2 id="heading"></h2>
+  <div id="info"></div>
+  <div class="choices"><button id="ok" class="primary"></button><button id="extra" hidden></button></div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body></html>
