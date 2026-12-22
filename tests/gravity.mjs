@@ -1,21 +1,33 @@
 import {strict as assert} from 'node:assert'
 import {maze,sizes,newBall,step,clamp} from '../dist/world.js'
+import {boardMetrics} from '../dist/board.js'
 import {Motion,gravity,basis,control} from '../dist/motion.js'
 
 const hub=globalThis.window=new EventTarget()
 hub.screen={orientation:{angle:0}}
 hub.DeviceOrientationEvent={requestPermission:async()=>'granted'}
 
-function route(g) {
-  const path=[]
-  function walk(i,p) {
+// Count routes without revisiting a single cell. The new detours form cycles.
+function routes(g) {
+  const path=[], found=[]
+  function walk(i) {
     path.push(i)
-    if (i===g.centers.length-1) return true
-    for(const j of g.links[i]) if(j!==p && walk(j,i)) return true
+    if(i===g.centers.length-1) found.push([...path])
+    else for(const j of g.links[i]) if(!path.includes(j)) walk(j)
     path.pop()
   }
-  assert(walk(0,-1))
-  return path
+  walk(0)
+  return found.sort((a,b)=>a.length-b.length)
+}
+function countTurns(g,path) {
+  let turns=0
+  for(let i=1;i<path.length-1;i++) {
+    const [x,y]=g.centers[path[i]]
+    const [x0,y0]=g.centers[path[i-1]]
+    const [x1,y1]=g.centers[path[i+1]]
+    if(Math.hypot(x0+x1-2*x,y0+y1-2*y)>1e-5)turns++
+  }
+  return turns
 }
 const signal=(beta,gamma)=>hub.dispatchEvent(Object.assign(new Event('deviceorientation'),{beta,gamma}))
 const controller=new Motion()
@@ -40,13 +52,8 @@ for(const a of [0,90,180,270]){
   assert(x>.55&&Math.abs(y)<1e-5)
 }
 console.log('Neutral, tilt axes, return to rest and screen rotation OK.')
-let lastLength=0
-for(let i=0;i<sizes.length;i++) {
-  const g=maze(i),path=route(g),ball=newBall(g)
-  assert(path.length>lastLength)
-  lastLength=path.length
-  const visited=new Set([0]);for(const j of visited)g.links[j].forEach(n=>visited.add(n))
-  assert.equal(visited.size,g.centers.length)
+function roll(g,path) {
+  const ball=newBall(g),i=g.level
   // Convert the desired direction to actual orientation readings; only the sensor
   // listener updates controller.input(). Never move the marble directly.
   let won=false,t=0,goal=1
@@ -64,7 +71,37 @@ for(let i=0;i<sizes.length;i++) {
     t++
   }
   assert(won,'Cannot complete level '+i+' at target '+goal+': '+JSON.stringify(ball))
-  console.log('Solved level',i+1,'across',path.length-1,'passages in',t,'frames of simulated tilt')
+  return t
+}
+
+let prev=null
+for(let i=0;i<sizes.length;i++) {
+  const g=maze(i), paths=routes(g)
+  assert.equal(paths.length,2**i,'Unexpected number of distinct routes')
+  const visited=new Set([0]);for(const j of visited)g.links[j].forEach(n=>visited.add(n))
+  assert.equal(visited.size,g.centers.length)
+  assert.equal(g.links[0].length,1)
+  assert.equal(g.links.at(-1).length,1)
+  const {diameter,scale}=boardMetrics(g)
+  const lengths=paths.map(p=>p.length-1)
+  const bends=paths.map(p=>countTurns(g,p))
+  const forks=g.links.filter(adj=>adj.length>=3).length
+  const onRoute=paths.map(p=>p.filter(j=>g.links[j].length>=3).length)
+  if(prev){
+    assert(diameter<prev.diameter*.9,'Ball must visibly shrink')
+    assert(g.radius<prev.radius)
+    assert(g.centers.length>prev.cells && g.walls.length>prev.walls)
+    assert(forks>prev.forks && Math.min(...onRoute)>prev.onRoute)
+    assert(Math.min(...lengths)>prev.longest,'An alternate route created a shortcut')
+    assert(Math.min(...bends)>prev.maxTurns)
+    assert(lengths[0]*scale>prev.screenDistance)
+  }
+  prev={diameter,radius:g.radius,cells:g.centers.length,walls:g.walls.length,forks,
+    onRoute:Math.max(...onRoute),longest:lengths.at(-1),maxTurns:Math.max(...bends),screenDistance:lengths[0]*scale}
+  const frames=paths.map(p=>roll(g,p))
+  console.log('Level',i+1, 'all routes solved:',paths.length,'steps:',lengths[0],'-',lengths.at(-1),
+    'turns:',Math.min(...bends),'-',Math.max(...bends),'forks:',forks,'ball %:',(diameter*100).toFixed(2),
+    'frames:',Math.min(...frames),'-',Math.max(...frames))
   // Check every drawn obstacle for penetrations and every gap for clearance.
   for(const [i,adjacent] of g.links.entries())for(const j of adjacent)if(i<j){
     const a=g.centers[i],b=g.centers[j]

@@ -1,10 +1,13 @@
 // Dimensions are in units of one corridor. The same segments drive drawing and physics.
+// Each listed pair opens a passage between two branches of the base tree.
+// These independent detours rejoin the main route without shortening it.
 export const sizes = [
-  {size: 6, kind: 'square', seed: 576},
-  {size: 7, kind: 'square', seed: 983},
-  {size: 4, kind: 'hex', seed: 1689},
-  {size: 9, kind: 'octagon', seed: 1741},
-  {size: 5, kind: 'hex', seed: 1199}
+  {size: 6, kind: 'square', seed: 576, radius: .239, wr: .098, detours: []},
+  {size: 7, kind: 'square', seed: 11662, radius: .224, wr: .099, detours: [[2,3]]},
+  {size: 9, kind: 'octagon', seed: 15702, radius: .213, wr: .1, detours: [[4,10],[64,65]]},
+  // In a hexagon the narrowest opening is 1/sqrt(3) minus the two end caps.
+  {size: 5, kind: 'hex', seed: 3895, radius: .182, wr: .06, detours: [[9,16],[18,27],[56,57]]},
+  {size: 6, kind: 'hex', seed: 51571, radius: .178, wr: .068, detours: [[6,14],[34,45],[98,107],[88,89]]}
 ]
 const root3 = Math.sqrt(3)
 const sq = x => x*x
@@ -74,18 +77,18 @@ function makeWall(a,b,r) {
   const dx=b[0]-a[0], dy=b[1]-a[1]
   return {a,b,dx,dy,inv:1/(dx*dx+dy*dy),r}
 }
-export function maze(level, seed=sizes[level].seed) {
+export function maze(level) {
+  const {seed,wr,radius,detours}=sizes[level]
   const {centers,border,edges}=layouts[level]
   const rand=randomGenerator(seed)
   const links=centers.map(()=>[])
   const parent=centers.map((_,i)=>i)
   function root(i){return parent[i]===i?i:parent[i]=root(parent[i])}
-  let walls=[]
+  const walls=[]
   const shuffled=edges.map(e=>({e,k:rand()})).sort((a,b)=>a.k-b.k)
-  // A hex gateway spans 1/sqrt(3), so leave room for the ball between both end caps.
-  const wr = [.098,.099,.068,.098,.068][level]
   for(const {e:{i,j,a,b,fixed}} of shuffled){
-    if (fixed || root(i)===root(j)) {
+    const closed=root(i)===root(j) && !detours.some(([a,b])=>a===i && b===j)
+    if (fixed || closed) {
       walls.push(makeWall(a,b,wr))
     } else {
       parent[root(i)]=root(j)
@@ -94,7 +97,6 @@ export function maze(level, seed=sizes[level].seed) {
     }
   }
   const outer=border.map((p,i)=>makeWall(p,border[(i+1)%border.length],wr))
-  const radius=[.239,.235,.174,.231,.174][level]
   return {level,centers,border,links,walls,outer,solid:[...walls,...outer],
     radius,wr,start:centers[0],end:centers.at(-1)}
 }

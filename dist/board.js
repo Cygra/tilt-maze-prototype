@@ -103,6 +103,14 @@ function flag(c,x,y,s){
   }
   c.restore()
 }
+// The physics radius and wall widths are measured in cells. Derive their
+// visible sizes with the exact same transform used for the board.
+export function boardMetrics(g) {
+  const extent=Math.max(...g.border.map(p=>p[0]))
+  const rim=g.level<2 ? 43:36
+  const scale=(W/2-16-rim)/extent
+  return {rim,scale,diameter:2*g.radius*scale/W}
+}
 export class Painter {
   constructor(under,over) {
     this.c=under.getContext('2d')
@@ -118,9 +126,8 @@ export class Painter {
     this.g=g
     const c=this.c
     c.clearRect(0,0,W,W)
-    const ext=Math.max(...g.border.map(p=>p[0]))
-    const rim= g.level<2 ? 43:36
-    const k=this.k=(W/2-16-rim)/ext
+    const {rim,scale:k}=boardMetrics(g)
+    this.k=k
     const unit=this.unit=([x,y])=>[x*k+CX,y*k+CY]
     const border=g.border.map(unit), w=g.wr*k,depth=w*.68
     const outer=polygon(border,rim,rim+20),bed=polygon(border,0,22)

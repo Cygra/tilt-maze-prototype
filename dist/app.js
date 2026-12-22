@@ -9,7 +9,9 @@ const device=new Motion()
 const painter=new Painter($('tray'),$('marble'))
 const get = key => {try{return localStorage.getItem('tilt.v1.'+key)}catch{return null}}
 const set = (key,v) => {try{localStorage.setItem('tilt.v1.'+key,v)}catch{}}
-const best = sizes.map((_,i)=>Number(get('best.'+i))||0)
+// Keep the unchanged first maze's record and leave previous courses intact.
+const bestKey = i => i===0 ? 'best.0' : 'best.course2.'+i
+const best = sizes.map((_,i)=>Number(get(bestKey(i)))||0)
 const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches
 let enabled=get('sound')!=='off',audio,lastSound=-1
 let mode='idle', game, ball, elapsed=0, prev=0, request, wasPlaying=false
@@ -191,7 +193,7 @@ function finish(now){
   $('playing').hidden=true
   $('tip').textContent='过关！'
   const i=game.level,record=!best[i]||elapsed<best[i]
-  if(record){best[i]=elapsed;set('best.'+i,elapsed)}
+  if(record){best[i]=elapsed;set(bestKey(i),elapsed)}
   markLevel()
   const last=i===sizes.length-1,all=best.every(Boolean)
   const x=ball.x,y=ball.y
