@@ -1,17 +1,11 @@
 import {steelBall} from './steel.js'
-import {stock,lid,varnish,brassCatch,placeCatch} from './finish.js'
-import {W,VIEW,contour,joinery,railCuts,pose,sideRenderer} from './volume.js'
-const PI=Math.PI,T=2*PI
+import {disk,stroke,outline,stock,lid,varnish,brassCatch,placeCatch} from './finish.js'
+import {W,VIEW,joinery,railCuts,pose,sideRenderer} from './volume.js'
+import {sizes} from './world.js'
+import {winterArt} from './winter-art.js'
+
 const CX=W/2,CY=CX
 const stops=(g,colors)=>{colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));return g}
-function disk(c,x,y,r,color,border,w=1){
-  c.beginPath();c.arc(x,y,r,0,T)
-  if(color){c.fillStyle=color;c.fill()}
-  if(border){c.strokeStyle=border;c.lineWidth=w;c.stroke()}
-}
-function stroke(c,p,color,w,dy=0) {
-  c.save();c.translate(0,dy);c.lineWidth=w;c.strokeStyle=color;c.stroke(p);c.restore()
-}
 function fill(c,p,color,dy=0) {
   c.save();c.translate(0,dy);c.fillStyle=color;c.fill(p);c.restore()
 }
@@ -54,12 +48,6 @@ function wood() {
   c.putImageData(img,0,0)
   return plank
 }
-function polygon(points,pad,round) {
-  const p=new Path2D()
-  contour(points,pad,round).forEach(([x,y],i)=> i?p.lineTo(x,y):p.moveTo(x,y))
-  p.closePath()
-  return p
-}
 function stamp(c,x,y,s){
   c.save();c.translate(x,y);c.scale(s,s)
   c.globalAlpha=.37
@@ -97,8 +85,8 @@ function flag(c,x,y,s){
 // The physics radius and wall widths are measured in cells. Derive their
 // visible sizes with the exact same transform used for the board.
 export function boardMetrics(g) {
-  const extent=Math.max(...g.border.map(p=>p[0]))
-  const rim=g.level<2 ? 59:49
+  const extent=Math.max(...g.border.map(([x,y])=>Math.max(Math.abs(x),Math.abs(y))))
+  const rim=g.rim || (g.level<2 ? 59:49)
   const scale=(W/2-16-rim)/extent
   return {rim,scale,diameter:2*g.radius*scale/W}
 }
@@ -153,13 +141,45 @@ export class Painter {
     const unit=this.unit=([x,y])=>[x*k+CX,y*k+CY]
     const border=g.border.map(unit), w=g.wr*k
     this.height=Math.max(10,k*.165)
-    const bed=polygon(border,0,22)
+    const bed=outline(border,0,22)
     const rails=railCuts(g,unit)
     this.front=Math.max(...border.map(p=>p[1]))+rim
     this.bands=joinery(g,border,unit,rim,w,this.height,rails)
-    fill(c,bed,stops(c.createRadialGradient(395,320,48,CX,CY,735),['#245d51','#194d44','#103c34','#0a2e27']))
-    c.save();c.clip(bed)
+    const path=new Path2D()
+    for (const wall of rails) {
+      path.moveTo(...wall.a);path.lineTo(...wall.b)
+    }
+    const paint=winterArt[sizes[g.level].kind]
+    c.save()
+    c.clip(bed)
+    if(paint){
+      c.save()
+      c.translate(CX,border[0][1])
+      c.scale(k,k)
+      paint(c)
+      c.restore()
+    }else{
+      fill(c,bed,stops(c.createRadialGradient(395,320,48,CX,CY,735),['#245d51','#194d44','#103c34','#0a2e27']))
+    }
     c.fillStyle=this.noise;c.fillRect(0,0,W,W)
+    if(paint){
+      disk(c,...unit(g.start),k*.31,'#06221922','#ffe8a9ae',2.5)
+      c.shadowColor='#140d0ae6'
+      c.shadowBlur=k*.11
+      c.shadowOffsetY=k*.075
+      c.shadowOffsetX=k*.04
+      for(const p of [path,bed])stroke(c,p,'#301709',2*w)
+    }else{
+      this.classicBed(unit,k,w,path,bed)
+    }
+    c.restore()
+    goal(c,...unit(g.end),k/110)
+    this.lid=lid(this.stock,rails,border,rim,w,bed,!!paint)
+    this.steel=steelBall(this.lid,c.canvas,this.height,w,g.radius*k)
+    this.tilt(0,0,true)
+  }
+  classicBed(unit,k,w,path,bed) {
+    const g=this.g,c=this.c
     const indices=g.level===0 ? [13,29,4] : g.links.map((l,i)=>l.length===1?i:-1).filter(i=>i>1&&i<g.links.length-2)
     const selected=[]
     for(const i of indices){
@@ -172,10 +192,6 @@ export class Painter {
     const [sx,sy]=unit(g.start)
     disk(c,sx,sy,k*.303,'rgba(5,32,26,.12)','rgba(243,211,132,.33)',2.5)
     if(!g.level)for(let i=0;i<3;i++)disk(c,sx+(.49+i*.2)*k,sy,k*(.042-i*.008),['#ffe3a3bf','#ffe3a38a','#ffe3a35c'][i])
-    const path=new Path2D()
-    for (const wall of rails) {
-      path.moveTo(...wall.a);path.lineTo(...wall.b)
-    }
     // Recessed pocket shadows are baked once per course, including the
     // contact area on both sides of each timber rail.
     for (const p of [path,bed]){
@@ -184,17 +200,12 @@ export class Painter {
       c.shadowColor='#020605e0';c.shadowBlur=this.height*.36;c.shadowOffsetY=this.height*.22;c.shadowOffsetX=this.height*.13
       stroke(c,p,'#24170c',2*w)
     }
-    c.restore()
-    goal(c,...unit(g.end),k/110)
-    this.lid=lid(this.stock,rails,border,rim,w,bed)
-    this.steel=steelBall(this.lid,c.canvas,this.height,w,g.radius*k)
-    this.tilt(0,0,true)
   }
   ball(v,sink=0) {
     const c=this.b,g=this.g,k=this.k
     this.last=v;this.sink=sink;this.moved=false
     c.clearRect(0,0,VIEW,VIEW)
-    placeCatch(c,this.catchPlate,this.view,this.front)
+    placeCatch(c,this.catchPlate,this.view,this.front,this.bands.depth)
     const [cx,cy]=this.unit([v.x,v.y])
     const radius=g.radius*k*(1-sink)
     const [x,y,scale]=this.view.project(cx,cy,radius)

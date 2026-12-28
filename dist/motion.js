@@ -6,6 +6,8 @@ const unit = a => {
   return len > 1e-6 ? a.map(v=>v/len) : null
 }
 export const screenAngle = () => Number(window.screen?.orientation?.angle ?? window.orientation ?? 0)
+const permissionProvider = () => [window.DeviceOrientationEvent,window.DeviceMotionEvent]
+  .find(type=>typeof type?.requestPermission==='function')
 function rotate([x,y,z],angle) {
   const c=Math.cos(angle*RAD),s=Math.sin(angle*RAD)
   return [x*c+y*s,-x*s+y*c,z]
@@ -53,11 +55,37 @@ export class Motion {
     if(this.source!==source){this.samples=[];this.value=null}
     this.source=source
     this.value=reading
+    this.last=performance.now()
     if(!this.neutral) {
-      const t=performance.now()
+      const t=this.last
       this.samples.push({t,reading})
       this.samples=this.samples.filter(s=>t-s.t<470)
     }
+  }
+  get ready() {
+    return this.saved?.angle===screenAngle()
+  }
+  get needsGesture() {
+    return !!permissionProvider() && !this.granted
+  }
+  listen() {
+    this.listening=true
+    this.last=performance.now()
+    window.addEventListener('deviceorientation',this.onOrient)
+    window.addEventListener('devicemotion',this.onMotion)
+  }
+  resume() {
+    if(!this.ready || this.listening)return
+    const {frame,center,sign,source}=this.saved
+    this.neutral=frame
+    this.filtered=center
+    this.sign=sign
+    this.source=source
+    this.listen()
+  }
+  forget() {
+    this.off()
+    this.saved=null
   }
   off() {
     this.listening=false
@@ -75,21 +103,20 @@ export class Motion {
     const orientation=window.DeviceOrientationEvent
     const motion=window.DeviceMotionEvent
     if(!orientation && !motion) return fail('missing')
-    const provider=[orientation,motion].find(type=>typeof type?.requestPermission==='function')
-    if(provider) {
+    if(this.needsGesture) {
       try {
-        if(await provider.requestPermission()!=='granted') return fail('denied')
+        if(await permissionProvider().requestPermission()!=='granted') return fail('denied')
+        this.granted=true
       } catch {return fail('denied')}
     }
     if(epoch!==this.epoch)return
-    this.listening=true
-    window.addEventListener('deviceorientation',this.onOrient)
-    window.addEventListener('devicemotion',this.onMotion)
+    this.listen()
     const start=performance.now()
     let still=0, lastIssue=''
     this.poll=setInterval(()=>{
       const now=performance.now()
-      if(!this.value) {
+      if(!this.value || now-this.last>250) {
+        still=0
         if(now-start>3200) fail('missing')
         return
       }
@@ -110,7 +137,7 @@ export class Motion {
       clearInterval(this.poll)
       this.filtered=avg
       this.neutral=basis(avg)
-      this.angle=screenAngle()
+      this.saved={frame:this.neutral,center:avg,sign:this.sign,source:this.source,angle:screenAngle()}
       this.samples=[]
       onReady()
     },40)

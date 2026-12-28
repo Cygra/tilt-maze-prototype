@@ -16,7 +16,15 @@ function line(c,p,color,width){
 function dot(c,r,color){
   c.beginPath();c.arc(0,0,r,0,tau);c.fillStyle=color;c.fill()
 }
-function outline(points,pad,radius){
+export function disk(c,x,y,r,color,border,w=1){
+  c.beginPath();c.arc(x,y,r,0,tau)
+  if(color){c.fillStyle=color;c.fill()}
+  if(border){c.strokeStyle=border;c.lineWidth=w;c.stroke()}
+}
+export function stroke(c,p,color,w,dy=0) {
+  c.save();c.translate(0,dy);c.lineWidth=w;c.strokeStyle=color;c.stroke(p);c.restore()
+}
+export function outline(points,pad,radius){
   const p=new Path2D()
   contour(points,pad,radius).forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y))
   p.closePath()
@@ -143,15 +151,32 @@ function frameFaces(c,plank,border,rim,w){
       Math.min(15.6,(rim+w)*.227),[.72,-.49,1.36,-.58,.25,-1.2,.88,-.15][i])
   }
 }
-export function lid(stock,rails,border,rim,w,bed) {
+// A single sheet of walnut follows the concave silhouettes of the winter boards.
+function winterFrame(c,plank,border,rim,w) {
+  const frame=outline(border,rim-2,rim*.79-2)
+  frame.addPath(outline(border,-w,Math.max(6,22-w)))
+  c.save()
+  c.clip(frame,'evenodd')
+  c.drawImage(plank,0,0,W,W)
+  c.restore()
+  roundOver(c,8,.31)
+  const brass=grad(c.createLinearGradient(0,0,W,W),['#cc8126','#ffedaa','#e99f3d','#fff4b5','#ac6124'])
+  for(const p of [outline(border,rim-10,rim*.79-10),outline(border,6-w,28-w)]){
+    line(c,p,'#371806',4.3)
+    line(c,p,brass,1.9)
+  }
+}
+export function lid(stock,rails,border,rim,w,bed,winter) {
   const c=surface(W)
   railFaces(c,stock.rail,rails,w,bed)
   const railLayer=c.getImageData(0,0,W,W)
   c.clearRect(0,0,W,W)
-  frameFaces(c,stock.heart,border,rim,w)
+  const drawFrame=winter ? winterFrame : frameFaces
+  drawFrame(c,stock.heart,border,rim,w)
   const base=surface(W)
   base.putImageData(railLayer,0,0)
   base.drawImage(c.canvas,0,0)
+  if(winter)return base.canvas
   base.globalCompositeOperation='source-atop'
   base.fillStyle=grad(base.createLinearGradient(90,0,740,W),['#ffedbc1c','#e1a25005','#2c110b21'])
   base.fillRect(0,0,W,W)
@@ -206,10 +231,11 @@ export function brassCatch(){
   block(-17,123,34,25,4,rounded,true)
   return c.canvas
 }
-export function placeCatch(c,catchPlate,view,front) {
-  const [left,top]=view.project(W/2-77,front+2,13)
-  const [right,topR]=view.project(W/2+77,front+2,13)
-  const [bottomX,bottom]=view.project(W/2-77,front+2,-186)
+export function placeCatch(c,catchPlate,view,front,depth) {
+  const halfWidth=77*depth
+  const [left,top]=view.project(W/2-halfWidth,front+2,13)
+  const [right,topR]=view.project(W/2+halfWidth,front+2,13)
+  const [bottomX,bottom]=view.project(W/2-halfWidth,front+2,-186*depth)
   if(bottom-top<3)return
   c.save()
   c.transform((right-left)/154,(topR-top)/154,(bottomX-left)/199,(bottom-top)/199,left,top)

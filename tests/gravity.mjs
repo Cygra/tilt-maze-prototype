@@ -2,6 +2,7 @@ import {strict as assert} from 'node:assert'
 import {maze,sizes,newBall,step,clamp} from '../dist/world.js'
 import {boardMetrics} from '../dist/board.js'
 import {Motion,gravity,basis,control} from '../dist/motion.js'
+import {Swipe} from '../dist/swipe.js'
 
 const hub=globalThis.window=new EventTarget()
 hub.screen={orientation:{angle:0}}
@@ -52,32 +53,37 @@ for(const a of [0,90,180,270]){
   assert(x>.55&&Math.abs(y)<1e-5)
 }
 console.log('Neutral, tilt axes, return to rest and screen rotation OK.')
-function roll(g,path) {
+function roll(g,path,swipe) {
   const ball=newBall(g),i=g.level
-  // Convert the desired direction to actual orientation readings; only the sensor
-  // listener updates controller.input(). Never move the marble directly.
+  // Send accelerometer samples or a finger position in screen pixels.
+  // Both inputs drive the real physics, never move the marble directly.
   let won=false,t=0,goal=1
-  signal(28,0)
-  for(let n=0;n<32;n++)controller.input()
+  if(swipe) swipe.start({clientX:180,clientY:600})
+  else {
+    signal(28,0)
+    for(let n=0;n<32;n++)controller.input()
+  }
   while(!won && t<9000){
     const [a,b]=g.centers[path[goal]]
     const dx=a-ball.x,dy=b-ball.y
     let ux=dx*2.6-.42*ball.vx,uy=dy*2.6-.42*ball.vy
     const scale=Math.max(1,Math.hypot(ux,uy))
-    signal(28+14*uy/scale,16*ux/scale)
-    const [ax,ay]=controller.input(1/60)
+    if(swipe) swipe.move({clientX:180+Math.round(64*ux/scale),clientY:600+Math.round(64*uy/scale)},360)
+    else signal(28+14*uy/scale,16*ux/scale)
+    const [ax,ay]=(swipe || controller).input(1/60)
     for(let k=0;k<3&&!won;k++)won=step(g,ball,ax,ay,1/180).won
     if(Math.hypot(dx,dy)<.092 && goal<path.length-1)goal++
     t++
   }
-  assert(won,'Cannot complete level '+i+' at target '+goal+': '+JSON.stringify(ball))
+  assert(won,(swipe?'Swipe':'Tilt')+' cannot complete level '+i+' at target '+goal+': '+JSON.stringify(ball))
   return t
 }
 
 let prev=null
 for(let i=0;i<sizes.length;i++) {
   const g=maze(i), paths=routes(g)
-  assert.equal(paths.length,2**i,'Unexpected number of distinct routes')
+  const classic=!sizes[i].collection
+  assert.equal(paths.length,2**(classic?i:sizes[i].detours.length),'Unexpected number of distinct routes')
   const visited=new Set([0]);for(const j of visited)g.links[j].forEach(n=>visited.add(n))
   assert.equal(visited.size,g.centers.length)
   assert.equal(g.links[0].length,1)
@@ -87,7 +93,7 @@ for(let i=0;i<sizes.length;i++) {
   const bends=paths.map(p=>countTurns(g,p))
   const forks=g.links.filter(adj=>adj.length>=3).length
   const onRoute=paths.map(p=>p.filter(j=>g.links[j].length>=3).length)
-  if(prev){
+  if(prev && classic){
     assert(diameter<prev.diameter*.9,'Ball must visibly shrink')
     assert(g.radius<prev.radius)
     assert(g.centers.length>prev.cells && g.walls.length>prev.walls)
@@ -99,9 +105,10 @@ for(let i=0;i<sizes.length;i++) {
   prev={diameter,radius:g.radius,cells:g.centers.length,walls:g.walls.length,forks,
     onRoute:Math.max(...onRoute),longest:lengths.at(-1),maxTurns:Math.max(...bends),screenDistance:lengths[0]*scale}
   const frames=paths.map(p=>roll(g,p))
+  const swipeFrames=paths.map(p=>roll(g,p,new Swipe()))
   console.log('Level',i+1, 'all routes solved:',paths.length,'steps:',lengths[0],'-',lengths.at(-1),
     'turns:',Math.min(...bends),'-',Math.max(...bends),'forks:',forks,'ball %:',(diameter*100).toFixed(2),
-    'frames:',Math.min(...frames),'-',Math.max(...frames))
+    'tilt frames:',Math.min(...frames),'-',Math.max(...frames),'swipe frames:',Math.min(...swipeFrames),'-',Math.max(...swipeFrames))
   // Check every drawn obstacle for penetrations and every gap for clearance.
   for(const [i,adjacent] of g.links.entries())for(const j of adjacent)if(i<j){
     const a=g.centers[i],b=g.centers[j]
@@ -124,10 +131,20 @@ for(let i=0;i<sizes.length;i++) {
   }
 }
 controller.off()
+assert(controller.ready)
+controller.resume()
+assert.deepEqual(controller.input(),[0,0])
+signal(28,12)
+for(let n=0;n<40;n++)controller.input()
+assert(controller.input()[0]>.5)
+controller.off()
+hub.screen.orientation.angle=90
+assert(!controller.ready)
+hub.screen.orientation.angle=0
 hub.DeviceOrientationEvent.requestPermission=async()=>'denied'
-assert.equal(await new Promise(resolve=>controller.calibrate(()=>{},()=>resolve('granted'),resolve)),'denied')
+assert.equal(await new Promise(resolve=>new Motion().calibrate(()=>{},()=>resolve('granted'),resolve)),'denied')
 hub.DeviceOrientationEvent=undefined
-assert.equal(await new Promise(resolve=>controller.calibrate(()=>{},()=>resolve('granted'),resolve)),'missing')
+assert.equal(await new Promise(resolve=>new Motion().calibrate(()=>{},()=>resolve('granted'),resolve)),'missing')
 console.log('Collision, denied permission and unavailable device paths OK.')
 // Test both possible signs of the accelerometer in the absence of orientation.
 hub.DeviceMotionEvent={requestPermission:async()=>'granted'}

@@ -1,3 +1,5 @@
+import {winter,winterLayout} from './winter.js'
+
 // Dimensions are in units of one corridor. The same segments drive drawing and physics.
 // Each listed pair opens a passage between two branches of the base tree.
 // These independent detours rejoin the main route without shortening it.
@@ -7,7 +9,8 @@ export const sizes = [
   {size: 9, kind: 'octagon', seed: 15702, radius: .213, wr: .1, detours: [[4,10],[64,65]]},
   // In a hexagon the narrowest opening is 1/sqrt(3) minus the two end caps.
   {size: 5, kind: 'hex', seed: 3895, radius: .182, wr: .06, detours: [[9,16],[18,27],[56,57]]},
-  {size: 6, kind: 'hex', seed: 51571, radius: .178, wr: .068, detours: [[6,14],[34,45],[98,107],[88,89]]}
+  {size: 6, kind: 'hex', seed: 51571, radius: .178, wr: .068, detours: [[6,14],[34,45],[98,107],[88,89]]},
+  ...winter.map(spec=>({...spec,collection:'冬日特辑'}))
 ]
 const root3 = Math.sqrt(3)
 const sq = x => x*x
@@ -69,17 +72,19 @@ function divisions(centers,border) {
   return edges
 }
 function layout(spec) {
+  if(spec.rows) return winterLayout(spec)
   const {centers,border}=shape(spec.size,spec.kind)
   return {centers,border,edges:divisions(centers,border)}
 }
-const layouts=sizes.map(layout)
+const layouts=[]
 function makeWall(a,b,r) {
   const dx=b[0]-a[0], dy=b[1]-a[1]
   return {a,b,dx,dy,inv:1/(dx*dx+dy*dy),r}
 }
 export function maze(level) {
-  const {seed,wr,radius,detours}=sizes[level]
-  const {centers,border,edges}=layouts[level]
+  const spec=sizes[level]
+  const {seed,wr,radius,detours}=spec
+  const {centers,border,edges}=layouts[level] || (layouts[level]=layout(spec))
   const rand=randomGenerator(seed)
   const links=centers.map(()=>[])
   const parent=centers.map((_,i)=>i)
@@ -87,8 +92,7 @@ export function maze(level) {
   const walls=[]
   const shuffled=edges.map(e=>({e,k:rand()})).sort((a,b)=>a.k-b.k)
   for(const {e:{i,j,a,b,fixed}} of shuffled){
-    const closed=root(i)===root(j) && !detours.some(([a,b])=>a===i && b===j)
-    if (fixed || closed) {
+    if (fixed || (root(i)===root(j) && !detours.some(([a,b])=>a===i && b===j))) {
       walls.push(makeWall(a,b,wr))
     } else {
       parent[root(i)]=root(j)
@@ -98,7 +102,8 @@ export function maze(level) {
   }
   const outer=border.map((p,i)=>makeWall(p,border[(i+1)%border.length],wr))
   return {level,centers,border,links,walls,outer,solid:[...walls,...outer],
-    radius,wr,start:centers[0],end:centers.at(-1)}
+    ...(spec.rim ? {rim:spec.rim} : {}),
+    radius,wr,start:centers[0],end:centers[centers.length-1]}
 }
 export function newBall(game) {
   return {x:game.start[0],y:game.start[1],vx:0,vy:0,angle:0}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090c13">
-<meta name="description" content="握稳手机校准角度，轻轻倾斜，让钢珠滚入格子旗标记的终点。五关重力迷宫挑战。">
+<meta name="description" content="倾斜手机或按住滑动，让钢珠滚进旗洞。挑战五关经典迷宫和圣诞树、雪人、鞭炮三关冬日特辑。">
 <title>重力迷宫</title>
 <link rel="icon" href="emblem.svg">
 <link rel="preload" as="image" href="walnut.webp">
@@ -36,13 +36,9 @@
   </header>
   <main>
     <div class="status">
-      <nav aria-label="选择关卡" id="levels">
-        <button aria-label="第 1 关" aria-current="step">1</button>
-        <button aria-label="第 2 关">2</button>
-        <button aria-label="第 3 关">3</button>
-        <button aria-label="第 4 关">4</button>
-        <button aria-label="第 5 关">5</button>
-      </nav>
+      <button id="levels" aria-haspopup="dialog" aria-controls="picker" disabled>
+        <span id="number">1</span>选择关卡<span class="chevron"></span>
+      </button>
       <div class="clock"><svg aria-hidden="true"><use href="#timer"/></svg><time id="clock" role="timer" aria-label="本关用时">00:00</time></div>
     </div>
     <div id="board" role="img" aria-label="重力迷宫，钢珠从左上角出发，到达右下角的格子旗即可过关">
@@ -55,23 +51,56 @@
     </div>
     <section id="actions" aria-label="游戏操作">
       <div class="row" id="idle">
-        <button class="primary" id="start"><svg aria-hidden="true"><use href="#device"/></svg><span>校准并开始</span></button>
+        <button class="primary" id="start" disabled><svg hidden aria-hidden="true"><use href="#device"/></svg><span>正在加载</span></button>
+        <button class="aux" id="switch" hidden></button>
       </div>
       <div class="row" id="playing" hidden>
-        <button class="aux" id="reset"><svg><use href="#refresh"/></svg>重开</button>
-        <button class="primary" id="recenter"><svg><use href="#target"/></svg>重新校准</button>
-        <button class="aux" id="hold"><svg><use href="#pause"/></svg>暂停</button>
+        <button class="aux" id="reset" aria-label="重开"><svg><use href="#refresh"/></svg><span>重开</span></button>
+        <div class="modes" role="group" aria-label="操控方式">
+          <button id="tilt" aria-pressed="false">重力</button>
+          <button id="swipe" aria-pressed="false">滑动</button>
+        </div>
+        <button class="aux" id="hold" aria-label="暂停"><svg><use href="#pause"/></svg><span>暂停</span></button>
       </div>
-      <p id="tip" role="status">用舒适的角度握稳手机，再点击校准</p>
+      <div class="hint">
+        <span id="tip" role="status"></span>
+        <button id="recenter" hidden>重新校准</button>
+      </div>
     </section>
   </main>
 </div>
+<dialog id="calibration" aria-labelledby="calibration-title" aria-describedby="calibration-tip">
+  <h2 id="calibration-title">校准中…</h2>
+  <progress id="progress" value="0" max="100" aria-label="校准进度"></progress>
+  <p id="calibration-tip" role="status"></p>
+  <button class="aux" id="skip">改用滑动</button>
+</dialog>
+<dialog id="picker" aria-labelledby="picker-title" aria-describedby="completion">
+  <div class="picker-header">
+    <h2 id="picker-title">选择关卡</h2>
+    <span id="completion"></span>
+    <button class="close" id="close-picker" aria-label="关闭选关"><svg><use href="#cross"/></svg></button>
+  </div>
+  <div id="catalog"></div>
+</dialog>
+<template id="guide">
+  <p><b>目标</b>　让钢珠滚进旗洞。点「选择关卡」可换关或查看最佳用时。</p>
+  <p><b>重力</b>　屏幕略朝上，握稳手机校准。哪边放低，钢珠就往哪边滚。换握姿后可重新校准。</p>
+  <p><b>滑动</b>　在棋盘或空白处按住滑动，也可以用鼠标拖动。拖得越远，倾角越大。松手回正，钢珠靠惯性滑行。</p>
+  <p><b>切换</b>　点「重力」或「滑动」，球位和用时不变。滑动无需校准。</p>
+</template>
 <dialog id="modal" aria-labelledby="heading" aria-describedby="info">
   <button class="close" id="close" aria-label="关闭"><svg><use href="#cross"/></svg></button>
   <div class="badge"><svg aria-hidden="true"><use href="#device"/></svg></div>
   <h2 id="heading"></h2>
   <div id="info"></div>
-  <div class="choices"><button id="ok" class="primary"></button><button id="extra" hidden></button></div>
+  <div class="choices">
+    <button id="ok" class="primary"></button>
+    <div id="alternatives" hidden>
+      <button id="extra"></button>
+      <button id="calibrate-paused" hidden>重新校准</button>
+    </div>
+  </div>
 </dialog>
 <script type="module" src="app.js"></script>
 </body></html>

@@ -30,19 +30,22 @@ export function pose(x=0,y=0,amount=1) {
   return {pitch,yaw,project,layer,basisAt}
 }
 
-// Offset a convex polygon, replacing each corner by a circular fillet.
+// Offset the outline. On inward bends the fillet centre is outside the
+// board, and the arc turns the other way.
 export function contour(vertices,pad,radius,samples=10) {
   const points=[], n=vertices.length
   for(let i=0;i<n;i++) {
     const [x,y]=vertices[i],[a,b]=vertices[(i+n-1)%n],[q,t]=vertices[(i+1)%n]
     const start=Math.atan2(a-x,y-b)
     let end=Math.atan2(x-q,t-y)
-    if(end<start)end+=Math.PI*2
-    const m=(start+end)/2,d=(pad-radius)/Math.cos((end-start)/2)
+    if(end-start < -Math.PI) end+=Math.PI*2
+    if(end-start > Math.PI) end-=Math.PI*2
+    const r=end<start ? -Math.min(11,radius) : radius
+    const m=(start+end)/2,d=(pad-r)/Math.cos((end-start)/2)
     const cx=x+Math.cos(m)*d, cy=y+Math.sin(m)*d
     for(let j=0;j<=samples;j++) {
       const k=start+(end-start)*j/samples
-      points.push([cx+radius*Math.cos(k),cy+radius*Math.sin(k)])
+      points.push([cx+r*Math.cos(k),cy+r*Math.sin(k)])
     }
   }
   return points
@@ -88,7 +91,9 @@ export function railCuts(g,unit){
 }
 export function joinery(g,border,unit,rim,w,height,rails=railCuts(g,unit)){
   const bands=[]
-  const ring=(offset,z)=>({points:contour(border,rim+offset,rim*.79+offset),z})
+  // A thinner frame keeps the gaps between branches visible when pitched.
+  const depth=Math.min(1,rim/49)
+  const ring=(offset,z)=>({points:contour(border,rim+offset,rim*.79+offset),z:z<0?z*depth:z})
   // Stepped walnut base, narrow brass stringing, recessed joint and lid.
   const profile=[
     [-11,-220],[-6,-218,'#341608'],[-2,-214,'#6b351c'],
@@ -127,7 +132,7 @@ export function joinery(g,border,unit,rim,w,height,rails=railCuts(g,unit)){
       faces.push({a:lo[i],f:lo[j],e:hi[j],d:hi[i],r,g,b,base,nx,band,end,len})
     }
   }
-  return {rows,faces}
+  return {rows,faces,depth}
 }
 
 // Projected vertices are shared by the WebGL and Canvas paths.

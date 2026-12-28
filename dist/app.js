@@ -1,52 +1,47 @@
 import {stars} from './space.js'
 import {maze,sizes,newBall,step} from './world.js'
-import {Motion,screenAngle} from './motion.js'
+import {Motion} from './motion.js'
+import {Swipe} from './swipe.js'
+import {Sound} from './sound.js'
 import {Painter} from './board.js'
 
 const $ = id => document.getElementById(id)
 stars($('dust'))
-const levels=[...$('levels').children]
-const modal=$('modal'), close=$('close'), ok=$('ok'), extra=$('extra')
-const device=new Motion()
+const scene=$('scene'), modal=$('modal'), picker=$('picker'), calibration=$('calibration')
+const device=new Motion(), swipe=new Swipe()
+const get = key => {try{return localStorage.getItem('tilt.v1.'+key)}catch{return null}}
+const set = (key,v) => {try{localStorage.setItem('tilt.v1.'+key,v)}catch{}}
+const bestKey = i => i===0 ? 'best.0' : 'best.course2.'+i
+const best = sizes.map((_,i)=>Number(get(bestKey(i)))||0)
+const names = sizes.map(s=>s.name || {square:'方形',octagon:'八边形',hex:'六边形'}[s.kind])
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
+const sound=new Sound(get('sound')!=='off')
+const saved=get('control')
+let control=['swipe','tilt'].includes(saved) ? saved : matchMedia('(pointer: coarse)').matches?'tilt':'swipe'
+let mode='loading', game, ball, elapsed=0, prev=0, request, lastHit, clockSecond=-1
+let cancelDialog, preserve=false
+
+for(const event of ['pointerdown','pointerup','keydown','click']){
+  document.addEventListener(event,()=>sound.unlock(),{capture:true,passive:true})
+}
+function soundLabel(){
+  $('sound').title=sound.enabled?'关闭音效':'开启音效'
+  $('sound').setAttribute('aria-label',$('sound').title)
+  $('sound').querySelector('use').setAttribute('href',sound.enabled?'#volume':'#muted')
+}
+$('sound').onclick=()=>{
+  sound.enabled=!sound.enabled
+  set('sound',sound.enabled?'on':'off')
+  soundLabel()
+  if(sound.enabled){sound.unlock();sound.play('select')}
+  else sound.stop()
+}
+soundLabel()
+
 const veneer=new Image()
 veneer.src='walnut.webp'
 await veneer.decode().catch(()=>{})
 const painter=new Painter($('tray'),$('marble'),veneer)
-const get = key => {try{return localStorage.getItem('tilt.v1.'+key)}catch{return null}}
-const set = (key,v) => {try{localStorage.setItem('tilt.v1.'+key,v)}catch{}}
-// Keep the unchanged first maze's record and leave previous courses intact.
-const bestKey = i => i===0 ? 'best.0' : 'best.course2.'+i
-const best = sizes.map((_,i)=>Number(get(bestKey(i)))||0)
-const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches
-let enabled=get('sound')!=='off',audio,lastSound=-1
-let mode='idle', game, ball, elapsed=0, prev=0, request, wasPlaying=false
-let cancelDialog, clockSecond=-1
-
-function unlockAudio(){
-  if(!enabled)return
-  try {
-    const Context=window.AudioContext||window.webkitAudioContext
-    if(!audio&&Context)audio=new Context()
-    if(audio?.state==='suspended')audio.resume().catch(()=>{})
-  }catch{}
-}
-function note(hz,duration=.07,gain=.04,delay=0,fall=1){
-  if(!enabled||audio?.state!=='running')return
-  const t=audio.currentTime+delay, env=audio.createGain(), osc=audio.createOscillator()
-  osc.frequency.setValueAtTime(hz,t);osc.frequency.exponentialRampToValueAtTime(hz*fall,t+duration)
-  env.gain.setValueAtTime(.00001,t)
-  env.gain.exponentialRampToValueAtTime(gain,t+.006)
-  env.gain.exponentialRampToValueAtTime(.00001,t+duration)
-  osc.connect(env);env.connect(audio.destination);osc.start(t);osc.stop(t+duration+.02)
-}
-function soundLabel(){
-  $('sound').title=enabled?'关闭音效':'开启音效'
-  $('sound').setAttribute('aria-label',$('sound').title)
-  $('sound').querySelector('use').setAttribute('href',enabled?'#volume':'#muted')
-}
-$('sound').onclick=()=>{
-  enabled=!enabled;set('sound',enabled?'on':'off');soundLabel();unlockAudio();note(700)
-}
 const fmt = s => [Math.floor(s/60), Math.floor(s%60)].map(v=>String(v).padStart(2,'0')).join(':')
 const precise = s => fmt(s)+'.'+Math.floor(s*10)%10
 function time(){
@@ -54,184 +49,311 @@ function time(){
     clockSecond=Math.floor(elapsed);$('clock').textContent=fmt(elapsed)
   }
 }
-function message({title,info,icon='device',action,run,second,other,cancel}) {
+
+function dismiss(){
+  cancelDialog=null
+  for(const dialog of [picker,modal,calibration])if(dialog.open)dialog.close()
+}
+function invoke(fn){
+  return ()=>{dismiss();fn()}
+}
+for(const dialog of [picker,modal]){
+  dialog.oncancel=e=>{e.preventDefault();cancelDialog?.()}
+  dialog.onclick=e=>{
+    if(e.target!==dialog)return
+    const b=dialog.getBoundingClientRect()
+    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)cancelDialog?.()
+  }
+}
+$('close').onclick=$('close-picker').onclick=()=>cancelDialog?.()
+function message({title,info,icon='device',action,run,second,other,cancel,score,recenter=false}){
   $('heading').textContent=title
-  $('info').innerHTML=info
+  const body=$('info')
+  body.textContent=info||''
+  if(score){
+    const result=document.createElement('strong')
+    result.textContent=score
+    body.prepend(result)
+  }
+  if(!info)body.append($('guide').content.cloneNode(true))
+  modal.classList.toggle('guide',!info)
   modal.querySelector('.badge use').setAttribute('href','#'+icon)
-  const invoke=fn=>()=>{if(modal.open)modal.close();cancelDialog=null;fn?.()}
-  ok.textContent=action;ok.onclick=invoke(run)
-  extra.hidden=!second;extra.textContent=second||'';extra.onclick=invoke(other)
-  close.hidden=!cancel;cancelDialog=cancel?invoke(cancel):null
-  if(!modal.open)modal.showModal()
-  ok.focus({preventScroll:true})
+  $('ok').textContent=action
+  $('ok').onclick=invoke(run)
+  $('alternatives').hidden=!second
+  $('extra').textContent=second||''
+  $('extra').onclick=other?invoke(other):null
+  $('calibrate-paused').hidden=!recenter
+  $('close').hidden=!cancel
+  cancelDialog=cancel?invoke(cancel):null
+  modal.showModal()
+  modal.scrollTop=0
 }
-close.onclick=()=>cancelDialog?.()
-modal.oncancel=e=>{e.preventDefault();cancelDialog?.()}
-modal.onclick=e=>{
-  if(e.target!==modal)return
-  const b=modal.getBoundingClientRect()
-  if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)cancelDialog?.()
-}
-function markLevel() {
-  levels.forEach((btn,i)=>{
-    if(i===game.level)btn.setAttribute('aria-current','step')
-    else btn.removeAttribute('aria-current')
-    btn.classList.toggle('done',!!best[i])
-    const label='第 '+(i+1)+' 关'+(best[i]?'，最佳 '+precise(best[i]):'')
-    btn.title=label;btn.setAttribute('aria-label',label)
+
+function catalog(back){
+  const groups=new Map()
+  sizes.forEach((spec,i)=>{
+    const title=spec.collection||'经典关卡'
+    if(!groups.has(title)){
+      const group=document.createElement('section')
+      group.className='collection'
+      const heading=document.createElement('h3')
+      heading.textContent=title
+      const grid=document.createElement('div')
+      grid.className='courses'
+      group.append(heading,grid)
+      groups.set(title,group)
+    }
+    const card=document.createElement('button')
+    card.className='course'
+    const preview=new Image()
+    preview.alt=''
+    preview.src='previews/preview'+i+'.jpg'
+    card.append(preview,(i+1)+' · '+names[i])
+    if(i===game.level)card.setAttribute('aria-current','step')
+    if(best[i]){
+      const record=document.createElement('span')
+      record.textContent='✓ '+precise(best[i])
+      card.append(record)
+    }
+    card.setAttribute('aria-label','第 '+(i+1)+' 关，'+names[i]+(best[i]?'，最佳 '+precise(best[i]):''))
+    card.onclick=invoke(()=>askSwitch(i,back))
+    groups.get(title).lastElementChild.append(card)
   })
+  $('catalog').replaceChildren(...[...groups.values()].reverse())
+  $('completion').textContent='已通过 '+best.filter(Boolean).length+' / '+sizes.length
+  cancelDialog=invoke(back)
+  picker.showModal()
+  $('catalog').scrollTop=0
 }
-function idle(preserve=false){
-  mode='idle'
-  $('float').classList.remove('still')
-  if(preserve)painter.tilt(0,0,true)
-  device.off()
+function askSwitch(i,back){
+  if(i===game.level)return back()
+  const start=()=>{
+    selectLevel(i)
+    sound.play('select',1,Math.min(1.5,.85+i*.08))
+  }
+  if(mode==='idle'&&!preserve)return start()
+  message({title:'切换到第 '+(i+1)+' 关？',info:'本次进度会重置，最佳成绩会保留。',icon:'refresh',
+    action:'切换关卡',run:start,second:'留在本关',other:back,cancel:back})
+}
+
+function show(state,tip){
+  mode=state
+  const idle=mode==='idle', running=mode==='running', tilt=control==='tilt'
+  $('float').classList.toggle('still',!idle)
+  $('levels').disabled=!(idle||running)
+  $('number').textContent=game.level+1
+  $('levels').setAttribute('aria-label','选择关卡，当前第 '+(game.level+1)+' 关')
+  $('board').setAttribute('aria-label','第 '+(game.level+1)+' 关，'+names[game.level]+'，'+(tilt?'倾斜手机':'按住滑动')+'让钢珠滚进旗洞')
+  $('idle').hidden=!idle
+  $('playing').hidden=!running
+  $('tilt').setAttribute('aria-pressed',tilt)
+  $('swipe').setAttribute('aria-pressed',!tilt)
+  $('tip').textContent=tip
+  $('recenter').hidden=!(tilt&&(running||(idle&&device.ready)))
+  if(idle){
+    $('start').disabled=false
+    $('start').querySelector('svg').toggleAttribute('hidden',!tilt)
+    $('start').querySelector('span').textContent=tilt&&!device.ready
+      ? preserve?'校准并继续':'校准并开始' : preserve?'继续游戏':'开始游戏'
+    $('switch').hidden=false
+    $('switch').textContent=tilt?'改用滑动':'改用重力'
+  }
+}
+function stop(){
   cancelAnimationFrame(request)
-  wasPlaying=preserve
-  $('idle').hidden=false;$('playing').hidden=true
-  $('start').classList.remove('wait');$('start').disabled=false
-  $('start').querySelector('span').textContent=preserve?'校准并继续':'校准并开始'
-  $('tip').textContent=preserve?'已保留当前位置，握稳手机后重新校准':'用舒适的角度握稳手机，再点击校准'
-  levels.forEach(b=>b.disabled=false)
+  swipe.release()
+  device.off()
+  sound.stop()
+  ball.vx=ball.vy=0
+}
+function idle(){
+  stop()
+  painter.tilt(0,0,true)
+  show('idle',control==='swipe'?'滑动模式 · 松手回正':device.ready?'重力模式 · 握稳后继续':'屏幕略朝上，握稳手机后校准')
 }
 function selectLevel(i){
-  idle()
-  game=maze(i);ball=newBall(game);elapsed=0
-  markLevel();time()
-  painter.board(game);painter.ball(ball)
-  $('board').setAttribute('aria-label','第 '+(i+1)+' 关，钢珠从左上角出发，滚进右下角的旗洞即可过关')
+  if(ball)stop()
+  game=maze(i)
+  ball=newBall(game)
+  lastHit=-Infinity
+  elapsed=0
+  preserve=false
+  time()
+  painter.board(game)
+  painter.ball(ball)
+  if(document.hidden || (control==='tilt' && device.needsGesture))idle()
+  else resume()
 }
 function resume(){
-  if(!device.neutral||device.angle!==screenAngle())return idle(true)
-  mode='running';prev=performance.now()
-  levels.forEach(b=>b.disabled=false)
-  $('idle').hidden=true;$('playing').hidden=false
-  $('tip').textContent='倾斜手机，让钢珠滚进右下角的旗洞'
+  if(document.hidden)return idle()
+  if(control==='tilt'){
+    if(!device.ready)return calibrate()
+    device.resume()
+  }
+  show('running',control==='swipe'?'按住屏幕滑动，松手回正':'倾斜手机，让球入洞')
+  preserve=true
+  prev=performance.now()
   request=requestAnimationFrame(update)
 }
 function pause(){
   if(mode!=='running')return
   mode='paused'
-  cancelAnimationFrame(request)
-  ball.vx=ball.vy=0
+  stop()
 }
-function askSwitch(i){
-  if(i===game.level || !['idle','running'].includes(mode))return
-  const start=()=>{selectLevel(i);note(440+i*55)}
-  if(mode==='idle'&&!wasPlaying)return start()
+function changeControl(next){
+  if(next===control)return
+  dismiss()
+  stop()
+  control=next
+  set('control',control)
+  painter.tilt(0,0,true)
+  resume()
+}
+const swap=()=>changeControl(control==='tilt'?'swipe':'tilt')
+$('tilt').onclick=()=>changeControl('tilt')
+$('swipe').onclick=()=>changeControl('swipe')
+$('switch').onclick=swap
+$('skip').onclick=swap
+calibration.oncancel=e=>{e.preventDefault();swap()}
+$('start').onclick=resume
+
+function sensorError(reason){
+  dismiss()
+  idle()
+  const [title,info]={
+    denied:['请允许运动访问','请在浏览器的网站设置中允许运动与方向访问，或直接改用滑动。'],
+    missing:['未收到重力数据','请在带有重力传感器的手机上打开，或直接改用滑动。'],
+    angle:['请稍微放平手机','让屏幕朝上，选择舒适的握持角度，避免竖直握持。'],
+    unstable:['手机晃动过大','用双手握稳手机，保持片刻静止，再校准一次。']
+  }[reason]
+  message({title,info,action:'改用滑动',run:swap,second:'重新校准',other:calibrate,cancel:()=>{}})
+}
+function calibrate(){
+  stop()
+  painter.tilt(0,0,true)
+  show('calibrating','')
+  $('progress').value=0
+  $('calibration-tip').textContent='屏幕略朝上，请握稳手机'
+  calibration.showModal()
+  // On iOS the permission request must run during the activating click.
+  device.calibrate((ratio,issue)=>{
+    $('progress').value=Math.round(ratio*100)
+    const hint=issue==='angle'?'请让屏幕朝上，稍微放平手机':issue==='unstable'?'手机有些晃动，请保持静止':'请握稳手机，保持静止'
+    if($('calibration-tip').textContent!==hint)$('calibration-tip').textContent=hint
+  },()=>{
+    sound.play('ready')
+    const done=performance.now()+120
+    function reveal(now){
+      if(now<done)request=requestAnimationFrame(reveal)
+      else {dismiss();resume()}
+    }
+    request=requestAnimationFrame(reveal)
+  },sensorError)
+}
+$('recenter').onclick=calibrate
+$('calibrate-paused').onclick=invoke(calibrate)
+$('levels').onclick=()=>{
   const active=mode==='running'
   pause()
-  const back=()=>active?resume():idle(true)
-  message({title:'切换到第 '+(i+1)+' 关？',info:'本次进度会重置，最佳成绩会保留。',icon:'refresh',action:'切换关卡',run:start,second:'留在本关',other:back,cancel:back})
+  catalog(()=>{if(active)resume()})
 }
-levels.forEach((btn,i)=>btn.onclick=()=>askSwitch(i))
-function calibrate(preserve=false){
-  pause();wasPlaying=preserve
-  mode='calibrating'
-  $('float').classList.add('still')
-  painter.tilt(0,0,true)
-  $('idle').hidden=false;$('playing').hidden=true
-  const start=$('start')
-  start.querySelector('span').textContent='正在校准'
-  start.classList.add('wait');start.style.setProperty('--pct','0%');start.disabled=true
-  levels.forEach(b=>b.disabled=true)
-  $('tip').textContent='请允许访问运动与方向，并握稳手机'
-  // Request iOS sensor access synchronously in this button's activation.
-  device.calibrate((ratio,issue)=>{
-    start.style.setProperty('--pct',Math.round(ratio*100)+'%')
-    const hint=issue==='angle'?'请让屏幕朝上，稍微放平手机':issue==='unstable'?'手机有些晃动，请保持静止':'保持这个角度，马上就好'
-    if($('tip').textContent!==hint)$('tip').textContent=hint
-  },()=>{
-    ball.vx=ball.vy=0
-    note(587,.19,.045);note(880,.25,.036,.1)
-    resume()
-  },reason=>{
-    idle(preserve)
-    const [title,info]={
-      denied:['请允许运动访问','在浏览器的网站设置中允许运动与方向访问，然后重试。如果在应用内打开，请改用手机的 Safari 或 Chrome。'],
-      missing:['未收到重力数据','请在带有重力传感器的手机上打开。若已在手机上，请用 Safari 或 Chrome 打开此页面，允许访问运动与方向后重试。'],
-      angle:['请稍微放平手机','让屏幕朝上，选择舒适的握持角度，避免竖直握持。'],
-      unstable:['手机晃动过大','用双手握稳手机，保持片刻静止，再校准一次。']
-    }[reason]
-    const back=()=>idle(preserve)
-    message({title,info,action:'重新校准',run:()=>calibrate(preserve),cancel:back})
-  })
-  unlockAudio()
-}
-$('start').onclick=()=>calibrate(wasPlaying)
-$('recenter').onclick=()=>calibrate(true)
 $('reset').onclick=()=>{
   pause()
   message({title:'重开本关？',info:'钢珠将回到起点，计时归零。',icon:'refresh',action:'重新开始',run:()=>{
-    elapsed=0;time();ball=newBall(game);painter.ball(ball);resume()
+    elapsed=0;time();ball=newBall(game);painter.tilt(0,0,true);painter.ball(ball);resume()
   },second:'继续游戏',other:resume,cancel:resume})
 }
 $('hold').onclick=()=>{
   pause()
-  message({title:'游戏暂停',info:'第 '+(game.level+1)+' 关 · '+fmt(elapsed),icon:'pause',action:'继续游戏',run:resume,second:'重新校准',other:()=>calibrate(true),cancel:resume})
+  const tilt=control==='tilt'
+  message({title:'游戏暂停',info:'第 '+(game.level+1)+' 关 · '+fmt(elapsed)+(tilt?' · 重力模式':' · 滑动模式'),
+    icon:'pause',action:'继续游戏',run:resume,second:tilt?'改用滑动':'改用重力',other:swap,recenter:tilt,cancel:resume})
 }
 $('help').onclick=()=>{
-  if(mode==='sinking')return
+  if(!['running','idle'].includes(mode))return
   const active=mode==='running'
-  if(mode==='calibrating')idle(wasPlaying)
   pause()
   const back=()=>{if(active)resume()}
-  message({title:'怎么玩',info:'<p><b>校准</b>　用舒服的角度握住手机，屏幕略朝上。点击校准，允许访问运动与方向，保持片刻静止。</p><p><b>滚球</b>　向前倾，球往屏幕上方滚；向后倾，球往下滚。左右同理。倾斜越大，滚得越快。</p><p><b>过关</b>　让钢珠滚入右下角的旗洞。换了握姿时，重新校准可以保留当前位置。</p>',action:active?'继续游戏':'知道了',run:back,cancel:back})
+  message({title:'怎么玩',action:active?'继续游戏':'知道了',run:back,cancel:back})
 }
+
+scene.onpointerdown=e=>{
+  if(mode!=='running'||control!=='swipe'||swipe.origin||e.button!==0||e.target.closest('button'))return
+  scene.setPointerCapture(e.pointerId)
+  swipe.start(e)
+}
+scene.onpointermove=e=>swipe.move(e,painter.width)
+scene.onpointerup=e=>swipe.end(e.pointerId)
+scene.onpointercancel=scene.onlostpointercapture=e=>{
+  if(e.pointerId===swipe.origin?.id)swipe.release()
+}
+window.addEventListener('blur',()=>swipe.release())
+
 function update(now){
   if(mode!=='running')return
-  if(screenAngle()!==device.angle) return idle(true)
-  const dt=Math.max(0,Math.min((now-prev)/1000,.08))
-  elapsed+=Math.max(0,(now-prev)/1000);prev=now;time()
-  const [x,y]=device.input(dt)
+  if(control==='tilt'){
+    if(!device.ready)return rotate()
+    if(now-device.last>1500)return sensorError('missing')
+  }
+  const passed=Math.max(0,(now-prev)/1000)
+  const dt=Math.min(passed,.08)
+  elapsed+=passed;prev=now;time()
+  const [x,y]=control==='swipe'?swipe.input():device.input(dt)
   painter.tilt(x,y)
   const n=Math.max(1,Math.ceil(dt*155))
   const ox=ball.x,oy=ball.y
+  let hardest=0
   for(let i=0;i<n;i++){
     const {impact,won}=step(game,ball,x,y,dt/n)
     if(won)return finish(now)
-    if(impact>1.0 && now-lastSound>95){
-      lastSound=now;note(430+impact*19,.095,.013*impact,0,.48)
-    }
+    hardest=Math.max(hardest,impact)
+  }
+  if(hardest>.65 && now-lastHit>95){
+    lastHit=now
+    sound.hit(hardest)
   }
   if(painter.moved||ox!==ball.x||oy!==ball.y)painter.ball(ball)
   request=requestAnimationFrame(update)
 }
 function finish(now){
-  mode='sinking';device.off()
-  levels.forEach(b=>b.disabled=true)
-  $('playing').hidden=true
-  $('tip').textContent='过关！'
-  const i=game.level,record=!best[i]||elapsed<best[i]
+  stop()
+  show('sinking','过关！')
+  const i=game.level,first=!best[i],record=first||elapsed<best[i]
   if(record){best[i]=elapsed;set(bestKey(i),elapsed)}
-  markLevel()
-  const last=i===sizes.length-1,all=best.every(Boolean)
+  const all=best.every(Boolean),complete=all&&first
+  let next=(i+1)%sizes.length
+  if(!all)while(best[next])next=(next+1)%sizes.length
   const x=ball.x,y=ball.y
-  const won=()=>{
-    mode='won'
-    const next=last?(all?0:best.findIndex(t=>!t)):i+1
-    message({title:last&&all?'五关全部通过！':'第 '+(i+1)+' 关通过！',icon:'cup',info:'<strong>'+precise(elapsed)+'</strong>'+(record?'本关新纪录':'最佳用时 '+precise(best[i])),action:last?(all?'从第一关开始':'挑战第 '+(next+1)+' 关'):'下一关',run:()=>selectLevel(next),second:'再玩一次',other:()=>selectLevel(i)})
-  }
-  ;[523,659,784,1047].forEach((v,i)=>note(v,.42,.055,i*.095))
-  function sink(t) {
+  sound.play('hole')
+  function sink(t){
     const ratio=reduceMotion?1:Math.min(1,(t-now)/390)
     ball.x=x+(game.end[0]-x)*Math.min(1,ratio*2)
     ball.y=y+(game.end[1]-y)*Math.min(1,ratio*2)
     painter.ball(ball,ratio*ratio)
-    if(ratio===1)won()
-    else request=requestAnimationFrame(sink)
+    if(ratio<1){request=requestAnimationFrame(sink);return}
+    mode='won'
+    message({title:complete?'全部 '+sizes.length+' 关通过！':'第 '+(i+1)+' 关通过！',icon:'cup',
+      score:precise(elapsed),info:record?'本关新纪录':'最佳用时 '+precise(best[i]),
+      action:complete||(all&&next===0)?'从第一关开始':next===i+1?'下一关':'挑战第 '+(next+1)+' 关',
+      run:()=>selectLevel(complete?0:next),second:'再玩一次',other:()=>selectLevel(i)})
   }
   request=requestAnimationFrame(sink)
 }
 function interrupt(){
-  if(mode==='calibrating')idle(wasPlaying)
-  else if(mode==='running'||mode==='paused'){
-    if(modal.open)modal.close()
-    idle(true)
+  sound.stop()
+  if(['calibrating','running','paused'].includes(mode)){
+    dismiss()
+    idle()
   }
+}
+function rotate(){
+  device.forget()
+  if(mode==='idle')idle()
+  else interrupt()
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt()})
 window.addEventListener('pagehide',interrupt)
-window.addEventListener('orientationchange',interrupt)
-window.screen.orientation?.addEventListener?.('change',interrupt)
-soundLabel();selectLevel(0)
+window.addEventListener('orientationchange',rotate)
+window.screen.orientation?.addEventListener?.('change',rotate)
+selectLevel(0)

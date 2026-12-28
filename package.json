@@ -1,0 +1,12 @@
+{
+  "name": "tilt-maze-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.mjs",
+    "test:ui": "node scripts/check-ui.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

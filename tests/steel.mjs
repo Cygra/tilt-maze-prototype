@@ -63,4 +63,4 @@ for(const i of sizes.keys()){
     }
   }
 }
-console.log('All 5 levels: steady reflection, wall response, position, rolling axis and changing highlights passed')
+console.log('All '+sizes.length+' levels: steady reflection, wall response, position, rolling axis and changing highlights passed')
