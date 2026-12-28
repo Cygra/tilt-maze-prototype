@@ -93,6 +93,7 @@ export function boardMetrics(g) {
 export class Painter {
   constructor(under,over,veneer) {
     this.c=under.getContext('2d')
+    this.trim=document.getElementById('trim')
     this.f=document.getElementById('face').getContext('2d')
     this.b=over.getContext('2d')
     this.host=document.getElementById('board')
@@ -122,6 +123,7 @@ export class Painter {
     this.tx=x;this.ty=y
     const view=this.view=pose(x,y,this.reduce.matches ? .3 : 1)
     this.c.canvas.style.transform=view.layer(0,this.width)
+    if(!this.trim.hidden)this.trim.style.transform=this.c.canvas.style.transform
     this.f.canvas.style.transform=view.layer(this.height,this.width)
     if(force||Math.abs(x-this.shineX)+Math.abs(y-this.shineY)>.045){
       this.shineX=x;this.shineY=y
@@ -149,32 +151,54 @@ export class Painter {
     for (const wall of rails) {
       path.moveTo(...wall.a);path.lineTo(...wall.b)
     }
-    const paint=winterArt[sizes[g.level].kind]
+    const kind=sizes[g.level].kind, art=winterArt[kind]
+    this.trim.hidden=!art
+    if(art){
+      this.host.dataset.kind=kind
+      // Scarf, star and tassel project past the case. Give them extra room
+      // without changing the scale used by the marble or its reflections.
+      this.trim.width=this.trim.height=W*1.2
+      const t=this.trim.getContext('2d')
+      t.translate(W*.6,border[0][1]+W*.1)
+      t.scale(k,k)
+      t.lineCap=t.lineJoin='round'
+      art.trim(t)
+    }else delete this.host.dataset.kind
     c.save()
     c.clip(bed)
-    if(paint){
+    if(art){
       c.save()
       c.translate(CX,border[0][1])
       c.scale(k,k)
-      paint(c)
+      art.face(c)
       c.restore()
     }else{
       fill(c,bed,stops(c.createRadialGradient(395,320,48,CX,CY,735),['#245d51','#194d44','#103c34','#0a2e27']))
     }
+    c.globalAlpha=art ? .58 : 1
     c.fillStyle=this.noise;c.fillRect(0,0,W,W)
-    if(paint){
-      disk(c,...unit(g.start),k*.31,'#06221922','#ffe8a9ae',2.5)
-      c.shadowColor='#140d0ae6'
-      c.shadowBlur=k*.11
-      c.shadowOffsetY=k*.075
-      c.shadowOffsetX=k*.04
-      for(const p of [path,bed])stroke(c,p,'#301709',2*w)
+    c.globalAlpha=1
+    if(art){
+      disk(c,...unit(g.start),k*.31,'#07101c66','#ffe8a9ae',2.5)
+      c.shadowColor='#160b0be6'
+      c.shadowBlur=k*.15
+      c.shadowOffsetY=k*.085
+      c.shadowOffsetX=k*.045
+      for(const p of [path,bed]){
+        stroke(c,p,'#261612',2*w+1)
+        c.save()
+        c.shadowBlur=k*.043
+        c.shadowOffsetY=k*.024
+        c.shadowOffsetX=0
+        stroke(c,p,'#341d11',2*w)
+        c.restore()
+      }
     }else{
       this.classicBed(unit,k,w,path,bed)
     }
     c.restore()
     goal(c,...unit(g.end),k/110)
-    this.lid=lid(this.stock,rails,border,rim,w,bed,!!paint)
+    this.lid=lid(this.stock,rails,border,rim,w,bed,art?kind:null)
     this.steel=steelBall(this.lid,c.canvas,this.height,w,g.radius*k)
     this.tilt(0,0,true)
   }
@@ -205,7 +229,7 @@ export class Painter {
     const c=this.b,g=this.g,k=this.k
     this.last=v;this.sink=sink;this.moved=false
     c.clearRect(0,0,VIEW,VIEW)
-    placeCatch(c,this.catchPlate,this.view,this.front,this.bands.depth)
+    if(!g.rim)placeCatch(c,this.catchPlate,this.view,this.front,this.bands.depth)
     const [cx,cy]=this.unit([v.x,v.y])
     const radius=g.radius*k*(1-sink)
     const [x,y,scale]=this.view.project(cx,cy,radius)

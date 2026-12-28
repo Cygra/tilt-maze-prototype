@@ -1,4 +1,4 @@
-// Each strip is [odd cell count, top half-width, bottom half-width, height].
+// Each strip is [odd cell count, top half-width, bottom half-width, height, bow].
 // The two widths can differ, so the outline can taper, flare or step back in.
 export const winter = [
   {kind:'tree', name:'圣诞树', seed:9365, radius:.225, wr:.083, rim:34, detours:[[1,5],[34,35]],
@@ -10,15 +10,16 @@ export const winter = [
     ]},
   {kind:'snowman', name:'雪人', seed:19534, radius:.232, wr:.085, rim:31, detours:[[11,16],[33,39],[66,67]],
     rows:[
-      [3,1.75,1.85],[3,1.85,1.95],[5,2.95,2.95,.8],
-      [5,2.4,2.77],[5,2.77,2.77],[5,2.77,2.5],
-      [5,2.5,2.5],
-      [5,2.5,3.55],[7,3.55,4],[7,4,4.05],[7,4.05,3.75],
+      [3,2.1,1.96],[3,1.96,1.82],[5,3.24,3.24,.8],
+      // The open east-west corridor doubles as a clear field for the face.
+      [5,2.41,2.99],[5,2.99,2.99,2.45,.28],[5,2.99,2.48],
+      [5,2.48,2.48],
+      [5,2.48,3.72],[7,3.72,4.31],[7,4.31,4.37],[7,4.37,3.75],
       [7,3.75,3.15],[5,3.15,2.05]
     ]},
   {kind:'crackers', name:'鞭炮', seed:18239, radius:.237, wr:.082, rim:26, detours:[[2,3],[31,38],[67,78]],
     rows:[
-      [1,.48,1.55],[3,1.55,2.62],[3,2.62,1.5],
+      [1,.48,1.55,.8],[3,1.55,2.62,1.4],[3,2.62,1.5,.8],
       [11,5.5,5.5,1.2],[11,5.5,5.5,1.2],[3,1.5,1.5,1.95],
       [11,5.5,5.5,1.2],[11,5.5,5.5,1.2],[3,1.5,1.5,1.95],
       [11,5.5,5.5,1.2],[11,5.5,5.5,1.2],[3,1.5,1.5,1.15],[3,1.5,1.5,1.15]
@@ -35,7 +36,7 @@ export function winterLayout({kind,rows}) {
     const p=point(x,y), last=right[right.length-1]
     if(!last || last[0]!==x || last[1]!==p[1]) right.push(p)
   }
-  for (const [count,top,bottom,h=1] of rows) {
+  for (const [count,top,bottom,h=1,bow] of rows) {
     const r=(count-1)/2, mid=centers.length+r
     corner(top)
     for(let x=-r;x<=r;x++){
@@ -52,6 +53,10 @@ export function winterLayout({kind,rows}) {
         if(Math.abs(x)<=Math.min(r,prev.r)) edges.push({i:prev.mid+x,j:mid+x,a,b})
         else edges.push({fixed:true,a,b})
       }
+    }
+    // Sample the cheek curve on the actual collision boundary as well.
+    if(bow)for(const t of [.25,.5,.75]){
+      right.push(point(top+(bottom-top)*t+4*bow*t*(1-t),y+h*t))
     }
     y+=h
     corner(bottom)

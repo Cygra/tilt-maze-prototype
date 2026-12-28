@@ -75,7 +75,7 @@ function roundOver(c,lip,h) {
   }
   c.putImageData(im,0,0)
 }
-function railFaces(c,plank,rails,w,bed) {
+function railFaces(c,plank,rails,w,bed,kind) {
   c.save();c.clip(bed)
   // Every continuous rail has a different cut and its own longitudinal UVs.
   for(const [i,{a:[x,y],b:[u,v]}] of rails.entries()){
@@ -88,7 +88,8 @@ function railFaces(c,plank,rails,w,bed) {
     c.restore()
   }
   c.restore()
-  roundOver(c,Math.max(2,w*.36),.23)
+  if(kind)gild(c,kind)
+  roundOver(c,Math.max(2,w*(kind ? .52 : .36)),kind ? .18 : .23)
 }
 
 function screw(c,x,y,r,angle) {
@@ -151,32 +152,63 @@ function frameFaces(c,plank,border,rim,w){
       Math.min(15.6,(rim+w)*.227),[.72,-.49,1.36,-.58,.25,-1.2,.88,-.15][i])
   }
 }
-// A single sheet of walnut follows the concave silhouettes of the winter boards.
-function winterFrame(c,plank,border,rim,w) {
-  const frame=outline(border,rim-2,rim*.79-2)
-  frame.addPath(outline(border,-w,Math.max(6,22-w)))
+// Polished edges catch the same bands of light across the whole casting.
+// Paint the recessed enamel and beading once, before the moving varnish pass.
+function winterFrame(c,border,rim,w,kind) {
+  const enamel={tree:'#0b3930',snowman:'#172c47',crackers:'#5a101b'}[kind]
+  const brass=grad(c.createLinearGradient(0,90,W,W*.68),[
+    '#8f4b1b','#ffda85','#fff8cf','#c18340','#fdd483','#a95e20','#fff4b1',
+    '#e8ae56','#fffad2','#bc7a30','#fdd98c','#a65c1f','#fff5b5'
+  ])
+  const ring=offset=>outline(border,offset,rim*.79+offset-rim)
+  const outer=ring(rim-2),inner=outline(border,-w,Math.max(6,22-w))
+  const frame=new Path2D(outer)
+  frame.addPath(inner)
   c.save()
   c.clip(frame,'evenodd')
-  c.drawImage(plank,0,0,W,W)
+  c.fillStyle=brass
+  c.fillRect(0,0,W,W)
+  const mid=(rim-w)*.5,band=(rim+w)*.52
+  const channel=outline(border,mid,mid+13)
+  line(c,channel,'#4b2715',band+4)
+  line(c,channel,brass,band+1)
+  line(c,channel,enamel,band-3)
+  line(c,inner,'#5c3017',5)
+  line(c,outer,'#fff5c7',6)
+  c.setLineDash([.1,8])
+  c.lineCap='round'
+  line(c,channel,'#040916',5.6)
+  line(c,channel,brass,3.8)
   c.restore()
-  roundOver(c,8,.31)
-  const brass=grad(c.createLinearGradient(0,0,W,W),['#cc8126','#ffedaa','#e99f3d','#fff4b5','#ac6124'])
-  for(const p of [outline(border,rim-10,rim*.79-10),outline(border,6-w,28-w)]){
-    line(c,p,'#371806',4.3)
-    line(c,p,brass,1.9)
-  }
+  roundOver(c,5,.19)
 }
-export function lid(stock,rails,border,rim,w,bed,winter) {
+
+function gild(c,kind) {
+  c.save()
+  c.globalCompositeOperation='source-atop'
+  const colors=kind==='snowman'
+    ? ['#95734b','#e0c090','#b78a55','#f8d596','#ab7945']
+    : ['#ffe58b','#fff9d7','#dc983d','#ffecac','#dc9333','#ffe8a3','#fff9cc']
+  c.fillStyle=grad(c.createLinearGradient(0,0,W,W*.6),colors)
+  c.globalAlpha=.84
+  c.fillRect(0,0,W,W)
+  c.restore()
+}
+export function lid(stock,rails,border,rim,w,bed,kind) {
   const c=surface(W)
-  railFaces(c,stock.rail,rails,w,bed)
+  railFaces(c,stock.rail,rails,w,bed,kind)
+  if(kind){
+    const frame=surface(W)
+    winterFrame(frame,border,rim,w,kind)
+    c.drawImage(frame.canvas,0,0)
+    return c.canvas
+  }
   const railLayer=c.getImageData(0,0,W,W)
   c.clearRect(0,0,W,W)
-  const drawFrame=winter ? winterFrame : frameFaces
-  drawFrame(c,stock.heart,border,rim,w)
+  frameFaces(c,stock.heart,border,rim,w)
   const base=surface(W)
   base.putImageData(railLayer,0,0)
   base.drawImage(c.canvas,0,0)
-  if(winter)return base.canvas
   base.globalCompositeOperation='source-atop'
   base.fillStyle=grad(base.createLinearGradient(90,0,740,W),['#ffedbc1c','#e1a25005','#2c110b21'])
   base.fillRect(0,0,W,W)

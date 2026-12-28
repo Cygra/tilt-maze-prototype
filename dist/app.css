@@ -40,6 +40,22 @@ main{--side:min(94vw,calc(66 * var(--vh)),680px);width:var(--side);position:rela
 @keyframes float{0%,100%{transform:translateY(.6%)}50%{transform:translateY(-.6%)}}
 #board canvas{position:absolute;display:block;inset:0;width:100%;height:100%;transform-origin:50% 50%;backface-visibility:hidden}
 #board #solid,#board #marble{inset:-5%;width:110%;height:110%}
+#board #trim{inset:-10%;width:120%;height:120%}
+#board[data-kind=tree]{--aura:#08715c54}
+#board[data-kind=snowman]{--aura:#537cba69}
+#board[data-kind=crackers]{--aura:#a12a2759}
+#board[data-kind]:before{background:radial-gradient(ellipse closest-side,var(--aura),transparent)}
+#board[data-kind=tree] #float{translate:0 3.5%}
+#board[data-kind]:after{left:24%;width:52%;bottom:-7%}
+#board[data-kind=crackers]:after{bottom:-12%}
+/* At full tilt the hanging loop and tree topper rise past the tray bounds. */
+@media(max-width:430px) and (orientation:portrait){
+  #board[data-kind=tree] #float{translate:0 6.8%}
+  #board[data-kind=crackers] #float{scale:.95;translate:0 .8%}
+}
+@media(max-height:480px) and (orientation:landscape){
+  #board[data-kind=crackers] #float{scale:.95}
+}
 #tray,#face{will-change:transform}
 #actions{display:flex;flex-direction:column;align-items:center;margin-top:clamp(18px,3.2vh,40px);gap:clamp(14px,2.1vh,23px);width:100%;text-align:center;position:relative;z-index:1}
 .row{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:clamp(54px,7vh,66px)}

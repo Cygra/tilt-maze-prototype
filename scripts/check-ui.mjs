@@ -42,6 +42,24 @@ async function choose(page,n){
   assert.equal(await page.textContent('#clock'),'00:00')
 }
 
+async function checkTrim(page,n){
+  const trim=page.locator('#trim')
+  const winter=n>=6
+  assert.equal(await trim.isVisible(),winter)
+  if(!winter)return
+  const tray=page.locator('#tray')
+  const initial=await tray.evaluate(el=>el.style.transform)
+  await page.mouse.move(185,385)
+  await page.mouse.down()
+  await page.mouse.move(230,467)
+  await page.waitForFunction(start=>document.getElementById('tray').style.transform!==start,initial)
+  assert.equal(await trim.evaluate(el=>el.style.transform),await tray.evaluate(el=>el.style.transform))
+  const glError=await page.locator('#solid').evaluate(el=>el.getContext('webgl')?.getError()??0)
+  assert.equal(glError,0)
+  await page.mouse.up()
+  await page.waitForFunction(start=>document.getElementById('trim').style.transform===start,initial)
+}
+
 // Feed pointer moves to the game from the observed ball position. The real
 // animation loop, input mapping and collisions must carry it into the hole.
 async function solveFirst(page){
@@ -116,6 +134,7 @@ async function gameplay(){
     await choose(page,n)
     await sound(page,160)
     await snap(page,'board-'+n)
+    await checkTrim(page,n)
   }
   await page.mouse.move(180,400)
   await page.mouse.down()

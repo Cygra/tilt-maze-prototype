@@ -18,4 +18,5 @@
 
 - 使用 Node.js 20 或更新版本执行 `npm test`，检查两种输入各自的 51 条通关路线、碰撞、投影、反光和手势。
 - 安装 Google Chrome，执行 `npm ci` 和 `npm run test:ui` 检查网页交互、声音和屏幕布局。截图写入 `artifacts/`。传感器读数由测试模拟。
+- 修改冬日关卡的造型或材质后，执行 `node scripts/winter-previews.mjs`，从游戏画布重新生成三张选关缩略图。
 - 推送到 `main` 后，GitHub Actions 运行 `npm test` 并发布 `dist/`。网页无需构建或运行时 npm 依赖。

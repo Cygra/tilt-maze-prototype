@@ -95,7 +95,13 @@ export function joinery(g,border,unit,rim,w,height,rails=railCuts(g,unit)){
   const depth=Math.min(1,rim/49)
   const ring=(offset,z)=>({points:contour(border,rim+offset,rim*.79+offset),z:z<0?z*depth:z})
   // Stepped walnut base, narrow brass stringing, recessed joint and lid.
-  const profile=[
+  const profile=g.rim ? [
+    [-10,-215],[-5,-210,'#644126'],[-1,-205,'#be8544'],
+    [0,-191,'#fbd889',1],[-3,-187,'#644126'],[-4,-175,'#23171a'],
+    [-4,-88,'#50332a'],[-3,-81,'#2b1916'],[-2,-75,'#dca455',1],
+    [-2,-67,'#ffdf91',1],[-3,-62,'#382018'],[-3,-22,'#563126'],
+    [0,-16,'#cc8a45'],[0,height-4,'#9c612c'],[-2,height,'#f4d791',1]
+  ] : [
     [-11,-220],[-6,-218,'#341608'],[-2,-214,'#6b351c'],
     [0,-208,'#914b24'],[0,-199,'#572812'],[0,-195,'#452008'],
     [0,-190,'#dea353',1],[0,-187,'#36180d'],[0,-70,'#8f4621'],
@@ -110,8 +116,11 @@ export function joinery(g,border,unit,rim,w,height,rails=railCuts(g,unit)){
   }
   const inner=contour(border,-w,Math.max(6,22-w)).reverse()
   const wall=(points,color)=>bands.push({lo:{points,z:-.4},hi:{points,z:height},color})
-  wall(inner,'#80401e')
-  for(const {a,b} of rails)wall(capsule(a,b,w),'#ad632c')
+  wall(inner,g.rim?'#59321f':'#80401e')
+  // Concave rims can project onto the floor below a branch or the hat brim.
+  // Use the already projected inner lip to mask just the outside of the case.
+  const aperture=g.rim ? bands.at(-1).lo : null
+  for(const {a,b} of rails)wall(capsule(a,b,w),g.rim?'#875222':'#ad632c')
   // Reuse the geometry and the projection buffers until the course changes.
   const rows=[...new Set(bands.flatMap(b=>[b.lo,b.hi]))]
   for(const row of rows)row.screen=row.points.map(()=>new Float32Array(4))
@@ -132,7 +141,7 @@ export function joinery(g,border,unit,rim,w,height,rails=railCuts(g,unit)){
       faces.push({a:lo[i],f:lo[j],e:hi[j],d:hi[i],r,g,b,base,nx,band,end,len})
     }
   }
-  return {rows,faces,depth}
+  return {rows,faces,depth,aperture}
 }
 
 // Projected vertices are shared by the WebGL and Canvas paths.
@@ -192,7 +201,8 @@ function accelerated(gl,wood){
   gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight)
   gl.clearColor(0,0,0,0)
   let data=new Float32Array(0)
-  let n=0
+  const stencil=gl.getContextAttributes().stencil
+  let n=0,split=0
   function point(p,r,g,b,u,v) {
     data[n++]=p[0]*2/VIEW-1;data[n++]=1-p[1]*2/VIEW
     data[n++]=r/255;data[n++]=g/255;data[n++]=b/255
@@ -204,14 +214,32 @@ function accelerated(gl,wood){
     const shade=band.timber ? (band.metal ? .95 : .81) : .56
     point(a,r*shade,g*shade,b*shade,left,base);point(f,r*shade,g*shade,b*shade,right,base);point(e,r,g,b,right,top)
     point(a,r*shade,g*shade,b*shade,left,base);point(e,r,g,b,right,top);point(d,r,g,b,left,top)
+    if(band.timber)split=n
   }
   return (bands,view)=>{
-    if(data.length<bands.faces.length*42)data=new Float32Array(bands.faces.length*42)
-    n=0
+    const mask=stencil && bands.aperture?.screen
+    const capacity=bands.faces.length*42+(mask?mask.length*7:0)
+    if(data.length<capacity)data=new Float32Array(capacity)
+    n=split=0
     drawFaces(bands,view,add)
-    gl.clear(gl.COLOR_BUFFER_BIT)
+    const count=n/7
+    if(mask)for(const p of mask)point(p,0,0,0,0,0)
+    gl.clear(gl.COLOR_BUFFER_BIT | (mask?gl.STENCIL_BUFFER_BIT:0))
     gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,n),gl.DYNAMIC_DRAW)
-    gl.drawArrays(gl.TRIANGLES,0,n/7)
+    if(mask){
+      // Even-odd fill handles inward corners without re-triangulating.
+      gl.enable(gl.STENCIL_TEST)
+      gl.colorMask(false,false,false,false)
+      gl.stencilFunc(gl.ALWAYS,0,1)
+      gl.stencilOp(gl.KEEP,gl.KEEP,gl.INVERT)
+      gl.drawArrays(gl.TRIANGLE_FAN,count,mask.length)
+      gl.colorMask(true,true,true,true)
+      gl.stencilFunc(gl.EQUAL,0,1)
+      gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP)
+      gl.drawArrays(gl.TRIANGLES,0,split/7)
+      gl.disable(gl.STENCIL_TEST)
+      gl.drawArrays(gl.TRIANGLES,split/7,count-split/7)
+    }else gl.drawArrays(gl.TRIANGLES,0,count)
   }
 }
 function software(canvas,wood){
@@ -241,13 +269,29 @@ function software(canvas,wood){
   }
   return (bands,view)=>{
     c.clearRect(0,0,VIEW,VIEW)
-    drawFaces(bands,view,paint)
+    if(!bands.aperture)return drawFaces(bands,view,paint)
+    let clipped=false
+    drawFaces(bands,view,(a,f,e,d,r,g,b,band,end,len)=>{
+      if(band.timber && !clipped){
+        c.save()
+        const exterior=new Path2D()
+        exterior.rect(0,0,VIEW,VIEW)
+        bands.aperture.screen.forEach(([x,y],i)=>i?exterior.lineTo(x,y):exterior.moveTo(x,y))
+        c.clip(exterior,'evenodd')
+        clipped=true
+      }else if(!band.timber && clipped){
+        c.restore()
+        clipped=false
+      }
+      paint(a,f,e,d,r,g,b,band,end,len)
+    })
+    if(clipped)c.restore()
   }
 }
 export function sideRenderer(canvas,wood) {
   canvas.width=canvas.height=VIEW
   let gl
-  try{gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:false,powerPreference:'low-power'})}catch{}
+  try{gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:false,stencil:true,powerPreference:'low-power'})}catch{}
   if(!gl)return software(canvas,wood)
   let render
   const fallback=()=>{
