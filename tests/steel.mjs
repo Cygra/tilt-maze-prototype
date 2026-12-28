@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {W,pose} from '../dist/volume.js'
 import {sphere,rolledAxis,trace} from '../dist/steel.js'
-import {maze,sizes} from '../dist/world.js'
+import {maze,sizes,rulerLevel} from '../dist/world.js'
 import {boardMetrics} from '../dist/board.js'
 
 // With direction fixed the polishing axis must return to its exact initial
@@ -44,12 +44,13 @@ assert(right>left*5,'Rail on the right must appear on the right of the ball')
 
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 for(const i of sizes.keys()){
-  const g=maze(i),k=boardMetrics(g).scale,r=k*g.radius
+  const g=maze(i),{scale:k,cx,cy}=boardMetrics(g),r=k*g.radius
+  const camera=(x,y)=>pose(x,y,1,i===rulerLevel)
   for(const p of [g.start,g.end]){
-    const x=W/2+p[0]*k,y=W/2+p[1]*k
-    const rest=render(x,y,r,pose())
+    const x=cx+p[0]*k,y=cy+p[1]*k
+    const rest=render(x,y,r,camera())
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-      const view=pose(dx,dy),{eye,right,down}=view.basisAt(x,y,r)
+      const view=camera(dx,dy),{eye,right,down}=view.basisAt(x,y,r)
       for(const v of [eye,right,down])near(dot(v,v),1)
       near(dot(eye,down),0);near(dot(eye,right),0);near(dot(down,right),0)
       const img=render(x,y,r,view)

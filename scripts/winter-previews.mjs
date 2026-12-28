@@ -3,17 +3,19 @@
 import {writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 import {sizes} from '../dist/world.js'
+import {serveGame} from './local-game.mjs'
 
 const browser=await chromium.launch({channel:'chrome'})
 try {
   const page=await browser.newPage({reducedMotion:'reduce'})
   const url='https://local.test/maze/'
-  await page.route(url+'**',route=>route.fulfill({
-    path:'dist/'+(route.request().url().slice(url.length)||'index.html')
-  }))
+  await serveGame(page,url,true)
   await page.goto(url)
+  await page.waitForSelector('#board[data-kind=ruler]')
+  if(await page.isVisible('#skip'))await page.click('#skip')
   for(const [i,spec] of sizes.entries()){
     if(!spec.rows)continue
+    await page.click('#open-menu')
     await page.click('#levels')
     await page.click('.course[aria-label^="第 '+(i+1)+' 关"]')
     await page.click('#ok')

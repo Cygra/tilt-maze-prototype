@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {maze,sizes} from '../dist/world.js'
+import {maze,sizes,rulerLevel} from '../dist/world.js'
 import {boardMetrics} from '../dist/board.js'
 import {gravity,basis,control} from '../dist/motion.js'
 import {W,VIEW,pose,railCuts,joinery,drawFaces} from '../dist/volume.js'
@@ -15,8 +15,8 @@ for(const [pitch,roll,dx,dy] of [[28,14,1,0],[28,-14,-1,0],[42,0,0,1],[14,0,0,-1
   assert(depth(v,-dx*300,-dy*300)>depth(pose(),-dx*300,-dy*300)+20)
 }
 for(const level of sizes.keys()) {
-  const g=maze(level),{scale:k,rim}=boardMetrics(g)
-  const unit=([x,y])=>[W/2+x*k,W/2+y*k]
+  const g=maze(level),{scale:k,rim,cx,cy}=boardMetrics(g)
+  const unit=([x,y])=>[cx+x*k,cy+y*k]
   // Joining the timber must not close an opening or leave an invisible wall.
   const rails=railCuts(g,unit), dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
   const length=parts=>parts.reduce((l,{a,b})=>l+dist(a,b),0)
@@ -25,6 +25,23 @@ for(const level of sizes.keys()) {
     const ends=[unit(wall.a),unit(wall.b)]
     assert(rails.some(({a,b})=>ends.every(p=>dist(a,p)+dist(p,b)-dist(a,b)<1e-6)),
       'A visible rail does not match its collision segment')
+  }
+  if(level===rulerLevel){
+    // The clear case has two planes, with the scale to the right of the maze.
+    const start=unit(g.start),end=unit(g.end)
+    assert(start[0]<cx && start[1]<cy && end[0]>cx && end[1]>cy)
+    for(let a=0;a<360;a+=5){
+      const p=pose(Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180),1,true)
+      for(const x of [311,789])for(const y of [16,1084])for(const z of [0,k*.28]){
+        const [u,v]=p.project(x,y,z)
+        assert(Math.abs(u-VIEW/2)<W*.23 && Math.abs(v-VIEW/2)<W/2,'Ruler overflows its viewport')
+      }
+      for(const center of g.centers){
+        const [u,v]=p.project(...unit(center),g.radius*k)
+        assert(Math.abs(u-VIEW/2)+g.radius*k<W*.23 && Math.abs(v-VIEW/2)+g.radius*k<W/2)
+      }
+    }
+    continue
   }
   const solid=joinery(g,g.border.map(unit),unit,rim,k*g.wr,Math.max(10,k*.165),rails)
   let least=Infinity, most=0

@@ -105,11 +105,15 @@ export class Motion {
     if(!orientation && !motion) return fail('missing')
     if(this.needsGesture) {
       try {
-        if(await permissionProvider().requestPermission()!=='granted') return fail('denied')
+        const permission=await permissionProvider().requestPermission()
+        if(epoch!==this.epoch)return
+        if(permission!=='granted') return fail('denied')
         this.granted=true
-      } catch {return fail('denied')}
+      } catch(error){
+        // A browser may require the permission prompt to follow a real tap.
+        return fail(error?.name==='NotAllowedError'?'gesture':'denied')
+      }
     }
-    if(epoch!==this.epoch)return
     this.listen()
     const start=performance.now()
     let still=0, lastIssue=''

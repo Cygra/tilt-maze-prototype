@@ -3,7 +3,7 @@ import {winter,winterLayout} from './winter.js'
 // Dimensions are in units of one corridor. The same segments drive drawing and physics.
 // Each listed pair opens a passage between two branches of the base tree.
 // These independent detours rejoin the main route without shortening it.
-export const sizes = [
+export const levels = [
   {size: 6, kind: 'square', seed: 576, radius: .239, wr: .098, detours: []},
   {size: 7, kind: 'square', seed: 11662, radius: .224, wr: .099, detours: [[2,3]]},
   {size: 9, kind: 'octagon', seed: 15702, radius: .213, wr: .1, detours: [[4,10],[64,65]]},
@@ -12,6 +12,12 @@ export const sizes = [
   {size: 6, kind: 'hex', seed: 51571, radius: .178, wr: .068, detours: [[6,14],[34,45],[98,107],[88,89]]},
   ...winter.map(spec=>({...spec,collection:'冬日特辑'}))
 ]
+// The ruler has its own record and is outside the numbered campaign.
+export const rulerLevel=levels.length
+export const sizes=[...levels,{
+  kind:'ruler', name:'迷宫直尺', collection:'直尺', size:6, height:15,
+  radius:.312, wr:.066, seed:1087, detours:[[21,22],[46,47]]
+}]
 const root3 = Math.sqrt(3)
 const sq = x => x*x
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -21,7 +27,7 @@ function randomGenerator(s) {
     return s / 4294967296
   }
 }
-function shape(size,kind) {
+function shape(size,kind,height=size) {
   const centers = [], hex = kind === 'hex', n = size
   let border
   if (hex) {
@@ -32,10 +38,11 @@ function shape(size,kind) {
     }
   } else {
     const c = kind === 'octagon' ? 2.4 : 0, h=n/2, b=h-c
+    const half=height/2
     border = c ? [[-b,-h],[b,-h],[h,-b],[h,b],[b,h],[-b,h],[-h,b],[-h,-b]]
-               : [[-h,-h],[h,-h],[h,h],[-h,h]]
-    for(let y=.5-h;y<h;y++) for(let x=.5-h;x<h;x++){
-      if (Math.abs(x)+Math.abs(y)<n-c) centers.push([x,y])
+               : [[-h,-half],[h,-half],[h,half],[-h,half]]
+    for(let y=.5-half;y<half;y++) for(let x=.5-h;x<h;x++){
+      if (!c || Math.abs(x)+Math.abs(y)<n-c) centers.push([x,y])
     }
   }
   return {centers, border}
@@ -73,7 +80,7 @@ function divisions(centers,border) {
 }
 function layout(spec) {
   if(spec.rows) return winterLayout(spec)
-  const {centers,border}=shape(spec.size,spec.kind)
+  const {centers,border}=shape(spec.size,spec.kind,spec.height)
   return {centers,border,edges:divisions(centers,border)}
 }
 const layouts=[]
@@ -110,9 +117,10 @@ export function newBall(game) {
 }
 export function step(game,ball,ax,ay,dt) {
   // Viscous rolling resistance and small, sub-radius timesteps for hard impacts.
-  const v=ball, damp=Math.exp(-5.6*dt)
-  v.vx=(v.vx+ax*29*dt)*damp
-  v.vy=(v.vy+ay*29*dt)*damp
+  // Quicker starts and reversals, with enough drag to stop in short corridors.
+  const v=ball, damp=Math.exp(-5.9*dt), impulse=35*dt
+  v.vx=(v.vx+ax*impulse)*damp
+  v.vy=(v.vy+ay*impulse)*damp
   v.x+=v.vx*dt
   v.y+=v.vy*dt
   v.angle+=(v.vx+v.vy*.71)*dt/game.radius

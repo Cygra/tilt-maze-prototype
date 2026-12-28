@@ -2,22 +2,24 @@
 // Positive z is toward the viewer. The two textured horizontal planes use
 // the same pinhole projection as the mesh and marble.
 export const W=1100, VIEW=W*1.1
-const D=3940, SCALE=.98, SHIFT=-44, RAD=Math.PI/180
-export function pose(x=0,y=0,amount=1) {
-  const pitch=(21-7.5*y*amount)*RAD, yaw=7.5*x*amount*RAD
+const D=3940, SCALE=.98, RAD=Math.PI/180
+export function pose(x=0,y=0,amount=1,flat=false) {
+  // The thin ruler lies nearly flat, keeping the graduation spacing legible.
+  const shift=flat?-8:-44
+  const pitch=((flat?6:21)-7.5*y*amount)*RAD, yaw=7.5*x*amount*RAD
   const s=Math.sin(pitch),c=Math.cos(pitch),u=Math.sin(yaw),v=Math.cos(yaw)
   function project(x,y,z,out=[]) {
     x-=W/2;y-=W/2
     const a=x*v+z*u, b=z*v-x*u
     const depth=y*s+b*c
     const k=SCALE*D/(D-depth)
-    out[0]=VIEW/2+a*k;out[1]=VIEW/2+SHIFT+(y*c-b*s)*k
+    out[0]=VIEW/2+a*k;out[1]=VIEW/2+shift+(y*c-b*s)*k
     out[2]=k;out[3]=depth
     return out
   }
   function layer(z,width) {
     const r=width/W
-    return 'translateY('+SHIFT*r+'px) scale('+SCALE+') perspective('+D*r+'px) rotateX('+pitch+'rad) rotateY('+yaw+'rad) translateZ('+z*r+'px)'
+    return 'translateY('+shift*r+'px) scale('+SCALE+') perspective('+D*r+'px) rotateX('+pitch+'rad) rotateY('+yaw+'rad) translateZ('+z*r+'px)'
   }
   // Camera frame expressed in board coordinates at an off-axis point.
   function basisAt(x,y,z){

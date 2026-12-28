@@ -1,8 +1,9 @@
 import {steelBall} from './steel.js'
 import {disk,stroke,outline,stock,lid,varnish,brassCatch,placeCatch} from './finish.js'
 import {W,VIEW,joinery,railCuts,pose,sideRenderer} from './volume.js'
-import {sizes} from './world.js'
+import {sizes,rulerLevel} from './world.js'
 import {winterArt} from './winter-art.js'
+import {rulerMetrics,rulerArt,rulerShine} from './ruler-art.js'
 
 const CX=W/2,CY=CX
 const stops=(g,colors)=>{colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));return g}
@@ -85,10 +86,11 @@ function flag(c,x,y,s){
 // The physics radius and wall widths are measured in cells. Derive their
 // visible sizes with the exact same transform used for the board.
 export function boardMetrics(g) {
+  if(g.level===rulerLevel)return rulerMetrics(g)
   const extent=Math.max(...g.border.map(([x,y])=>Math.max(Math.abs(x),Math.abs(y))))
   const rim=g.rim || (g.level<2 ? 59:49)
   const scale=(W/2-16-rim)/extent
-  return {rim,scale,diameter:2*g.radius*scale/W}
+  return {rim,scale,diameter:2*g.radius*scale/W,cx:CX,cy:CY}
 }
 export class Painter {
   constructor(under,over,veneer) {
@@ -101,19 +103,23 @@ export class Painter {
       c.canvas.width=c.canvas.height=c===this.b?VIEW:W
       c.lineCap=c.lineJoin='round'
     }
-    this.stock=stock(veneer?.naturalWidth ? veneer : wood())
-    this.catchPlate=brassCatch()
+    this.veneer=veneer
     this.noise=texture(this.c)
-    this.sides=sideRenderer(document.getElementById('solid'),this.stock.grain)
     this.tx=this.ty=0
-    this.width=this.host.getBoundingClientRect().width
     this.reduce=matchMedia('(prefers-reduced-motion:reduce)')
     const resize=()=>{
-      this.width=this.host.getBoundingClientRect().width
+      this.measure()
       if(this.g)this.tilt(this.tx,this.ty,true)
     }
     if(window.ResizeObserver)new ResizeObserver(resize).observe(this.host)
     else window.addEventListener('resize',resize)
+  }
+  measure(){
+    // The controller uses the visible width. The projection layers are square
+    // and span the full height, even for the narrow ruler.
+    const {width,height}=this.host.getBoundingClientRect()
+    this.width=width
+    this.span=height
   }
   tilt(x=0,y=0,force=false) {
     if(!this.g)return
@@ -121,40 +127,64 @@ export class Painter {
     if(!force&&Math.abs(x-this.tx)+Math.abs(y-this.ty)<.006 &&
       (x!==0||y!==0||(!this.tx&&!this.ty)))return
     this.tx=x;this.ty=y
-    const view=this.view=pose(x,y,this.reduce.matches ? .3 : 1)
-    this.c.canvas.style.transform=view.layer(0,this.width)
+    const view=this.view=pose(x,y,this.reduce.matches ? .3 : 1,this.ruler)
+    this.c.canvas.style.transform=view.layer(0,this.span)
     if(!this.trim.hidden)this.trim.style.transform=this.c.canvas.style.transform
-    this.f.canvas.style.transform=view.layer(this.height,this.width)
+    this.f.canvas.style.transform=view.layer(this.height,this.span)
     if(force||Math.abs(x-this.shineX)+Math.abs(y-this.shineY)>.045){
       this.shineX=x;this.shineY=y
-      varnish(this.f,this.lid,x,y)
+      const shine=this.ruler?rulerShine:varnish
+      shine(this.f,this.lid,x,y)
     }
-    this.sides(this.bands,view)
+    if(!this.ruler)this.sides(this.bands,view)
     this.moved=true
     if(force&&this.last)this.ball(this.last,this.sink)
   }
   board(g) {
     this.g=g;this.last=null
     const c=this.c,f=this.f
+    this.ruler=g.level===rulerLevel
+    // Crop the unused sides of the ruler's stationary print layer to give
+    // the millimetre ticks double resolution without a full 2x square.
+    const h=this.ruler?W*2:W
+    if(c.canvas.height!==h){
+      c.canvas.height=h
+      c.lineCap=c.lineJoin='round'
+      if(this.ruler)c.setTransform(2,0,0,2,-W/2,0)
+    }
     c.clearRect(0,0,W,W)
     f.clearRect(0,0,W,W)
-    const {rim,scale:k}=boardMetrics(g)
+    const {rim,scale:k,cx,cy}=boardMetrics(g)
     this.k=k
-    const unit=this.unit=([x,y])=>[x*k+CX,y*k+CY]
+    const unit=this.unit=([x,y])=>[x*k+cx,y*k+cy]
     const border=g.border.map(unit), w=g.wr*k
-    this.height=Math.max(10,k*.165)
-    const bed=outline(border,0,22)
     const rails=railCuts(g,unit)
-    this.front=Math.max(...border.map(p=>p[1]))+rim
-    this.bands=joinery(g,border,unit,rim,w,this.height,rails)
     const path=new Path2D()
     for (const wall of rails) {
       path.moveTo(...wall.a);path.lineTo(...wall.b)
     }
     const kind=sizes[g.level].kind, art=winterArt[kind]
     this.trim.hidden=!art
+    if(art||this.ruler)this.host.dataset.kind=kind
+    else delete this.host.dataset.kind
+    this.measure()
+    if(this.ruler){
+      this.height=k*.28
+      this.lid=rulerArt(c,g,unit,path,w,this.noise)
+      this.steel=steelBall(this.lid,c.canvas,this.height,w,g.radius*k)
+      this.tilt(0,0,true)
+      return
+    }
+    if(!this.stock){
+      this.stock=stock(this.veneer?.naturalWidth ? this.veneer : wood())
+      this.catchPlate=brassCatch()
+      this.sides=sideRenderer(document.getElementById('solid'),this.stock.grain)
+    }
+    this.height=Math.max(10,k*.165)
+    const bed=outline(border,0,22)
+    this.front=Math.max(...border.map(p=>p[1]))+rim
+    this.bands=joinery(g,border,unit,rim,w,this.height,rails)
     if(art){
-      this.host.dataset.kind=kind
       // Scarf, star and tassel project past the case. Give them extra room
       // without changing the scale used by the marble or its reflections.
       this.trim.width=this.trim.height=W*1.2
@@ -163,7 +193,7 @@ export class Painter {
       t.scale(k,k)
       t.lineCap=t.lineJoin='round'
       art.trim(t)
-    }else delete this.host.dataset.kind
+    }
     c.save()
     c.clip(bed)
     if(art){
@@ -229,7 +259,7 @@ export class Painter {
     const c=this.b,g=this.g,k=this.k
     this.last=v;this.sink=sink;this.moved=false
     c.clearRect(0,0,VIEW,VIEW)
-    if(!g.rim)placeCatch(c,this.catchPlate,this.view,this.front,this.bands.depth)
+    if(!g.rim&&!this.ruler)placeCatch(c,this.catchPlate,this.view,this.front,this.bands.depth)
     const [cx,cy]=this.unit([v.x,v.y])
     const radius=g.radius*k*(1-sink)
     const [x,y,scale]=this.view.project(cx,cy,radius)
@@ -244,10 +274,12 @@ export class Painter {
       const shadow=stops(c.createRadialGradient(0,0,0,0,0,r*1.39),['#000c','#0009','#0004','#0000'])
       disk(c,0,0,r*1.39,shadow);c.restore()
       disk(c,sx,sy,r*1.12,stops(c.createRadialGradient(sx,sy,0,sx,sy,r*1.12),['#000f','#000b','#0006','#0000']))
-      disk(c,x,y,r+.9,'#030810c0')
+      disk(c,x,y,r+(this.ruler?1.9:.9),'#030810c0')
       this.steel(c,this.view,cx,cy,radius,x,y,r,v)
     }
-    const [fx,fy,fs]=this.view.project(...this.unit(g.end),0)
-    flag(c,fx,fy,fs*k/110)
+    if(!this.ruler){
+      const [fx,fy,fs]=this.view.project(...this.unit(g.end),0)
+      flag(c,fx,fy,fs*k/110)
+    }
   }
 }

@@ -1,5 +1,5 @@
 import {strict as assert} from 'node:assert'
-import {maze,sizes,newBall,step,clamp} from '../dist/world.js'
+import {maze,sizes,newBall,step,clamp,rulerLevel} from '../dist/world.js'
 import {boardMetrics} from '../dist/board.js'
 import {Motion,gravity,basis,control} from '../dist/motion.js'
 import {Swipe} from '../dist/swipe.js'
@@ -32,6 +32,16 @@ function countTurns(g,path) {
 }
 const signal=(beta,gamma)=>hub.dispatchEvent(Object.assign(new Event('deviceorientation'),{beta,gamma}))
 const controller=new Motion()
+// A gentle 200 ms nudge used to move 0.083 cells at 20% tilt. Check the
+// quicker response, then let the ball coast without reaching the next cell.
+for(const index of [0,rulerLevel]){
+  const game=maze(index),ball=newBall(game)
+  for(let i=0;i<36;i++)step(game,ball,.2,0,1/180)
+  const distance=ball.x-game.start[0]
+  assert(distance>.095 && distance<.11)
+  for(let i=0;i<180;i++)step(game,ball,0,0,1/180)
+  assert(ball.x-game.start[0]<.25 && ball.vx<.005)
+}
 async function calibrate() {
   const ready=new Promise((resolve,reject)=>controller.calibrate(()=>{},resolve,reject))
   const events=setInterval(()=>signal(28,0),16)
@@ -106,7 +116,7 @@ for(let i=0;i<sizes.length;i++) {
     onRoute:Math.max(...onRoute),longest:lengths.at(-1),maxTurns:Math.max(...bends),screenDistance:lengths[0]*scale}
   const frames=paths.map(p=>roll(g,p))
   const swipeFrames=paths.map(p=>roll(g,p,new Swipe()))
-  console.log('Level',i+1, 'all routes solved:',paths.length,'steps:',lengths[0],'-',lengths.at(-1),
+  console.log(i===rulerLevel?'Classic ruler':'Level '+(i+1), 'all routes solved:',paths.length,'steps:',lengths[0],'-',lengths.at(-1),
     'turns:',Math.min(...bends),'-',Math.max(...bends),'forks:',forks,'ball %:',(diameter*100).toFixed(2),
     'tilt frames:',Math.min(...frames),'-',Math.max(...frames),'swipe frames:',Math.min(...swipeFrames),'-',Math.max(...swipeFrames))
   // Check every drawn obstacle for penetrations and every gap for clearance.

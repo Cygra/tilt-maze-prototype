@@ -15,7 +15,8 @@ export function captureBoard(lid,bed,height,halfWall) {
   const c=canvas.getContext('2d',{willReadFrequently:true})
   function read(layer){
     c.clearRect(0,0,n,n)
-    c.drawImage(layer,0,0,n,n)
+    const width=n*layer.width/layer.height
+    c.drawImage(layer,(n-width)/2,0,width,n)
     return c.getImageData(0,0,n,n).data
   }
   return {wood:read(lid),felt:read(bed),n,height,step:Math.max(2,halfWall*.42)}

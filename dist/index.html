@@ -3,44 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090c13">
-<meta name="description" content="倾斜手机或按住滑动，让钢珠滚进旗洞。挑战五关经典迷宫和圣诞树、雪人、鞭炮三关冬日特辑。">
+<meta name="theme-color" content="#e5f1f6">
+<meta name="description" content="倾斜手机或按住滑动，让钢珠沿透明迷宫直尺从左上角滚进右下角的旗洞。">
 <title>重力迷宫</title>
 <link rel="icon" href="emblem.svg">
-<link rel="preload" as="image" href="walnut.webp">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <svg aria-hidden="true" class="sprites" xmlns="http://www.w3.org/2000/svg">
   <symbol id="volume" viewBox="0 0 24 24"><path d="M11 4 5.8 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.8l5.2 4z" fill="currentColor" stroke-width="1.4"/><path d="M15.2 8a6 6 0 0 1 0 8M18.4 4.8a10 10 0 0 1 0 14.4"/></symbol>
   <symbol id="muted" viewBox="0 0 24 24"><path d="M11 4 5.8 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.8l5.2 4z" fill="currentColor" stroke-width="1.4"/><path d="m16 9 5 6m0-6-5 6"/></symbol>
-  <symbol id="helpIcon" viewBox="0 0 24 24"><path d="M6.9 7.2c.6-6.2 11.5-5.6 10.4.5-.5 3.1-5.4 3.5-5.4 7" stroke-width="3.1"/><circle cx="11.9" cy="20" r="1.8" stroke="none" fill="currentColor"/></symbol>
+  <symbol id="info-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" stroke-width="1.8"/><circle cx="12" cy="7.5" r="1.35" fill="currentColor" stroke="none"/><path d="M11 11h1v5.5m-1.5 0h3"/></symbol>
   <symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4M12 2v3.2M18 7.7l1.8-1.8M12 14l2.5-4"/></symbol>
+  <symbol id="ruler" viewBox="0 0 24 24"><g transform="rotate(-45 12 12)"><rect x="1" y="7" width="22" height="10" rx="2"/><path d="M6 7v4m4-4v2m4-2v4m4-4v2"/></g></symbol>
   <symbol id="device" viewBox="0 0 32 32">
     <g transform="rotate(16 16 16)"><rect x="9" y="4" width="14" height="24" rx="3"/><path d="M14.5 24H17.5"/></g>
     <path d="M5.8 7.5C4 9.5 3 12.4 3.2 15M26.2 24.5c1.8-2 2.8-4.9 2.6-7.5"/></symbol>
   <symbol id="refresh" viewBox="0 0 24 24"><path d="M4.2 9a8.3 8.3 0 1 1-.2 5M4 4v5.4h5.4"/></symbol>
-  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" stroke-width="4.5"/></symbol>
   <symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
-  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></symbol>
+  <symbol id="drag" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4M12 3v18m-4-14 4-4 4 4M8 17l4 4 4-4"/></symbol>
   <symbol id="cup" viewBox="0 0 32 32"><path d="M8 5h16c0 7.6-1.5 15-8 15S8 12.6 8 5ZM16 20v5m-5 2h10M8 8H4c0 5.5 2 7 6 7m14-7h4c0 5.5-2 7-6 7"/></symbol>
 </svg>
-<div id="scene">
+<div id="scene" class="classic" data-ruler-only>
   <canvas id="dust" aria-hidden="true"></canvas>
-  <header>
-    <h1><img src="emblem.svg" width="42" height="42" alt="">重力迷宫</h1>
-    <div class="tools">
-      <button class="round" id="sound" aria-label="关闭音效" title="关闭音效"><svg><use href="#volume"/></svg></button>
-      <button class="round" id="help" aria-label="玩法说明" title="玩法说明"><svg><use href="#helpIcon"/></svg></button>
-    </div>
-  </header>
+  <button id="open-menu" aria-label="游戏信息与设置" title="游戏信息与设置" aria-haspopup="dialog" aria-controls="menu"><svg aria-hidden="true"><use href="#info-icon"/></svg></button>
   <main>
-    <div class="status">
-      <button id="levels" aria-haspopup="dialog" aria-controls="picker" disabled>
-        <span id="number">1</span>选择关卡<span class="chevron"></span>
-      </button>
-      <div class="clock"><svg aria-hidden="true"><use href="#timer"/></svg><time id="clock" role="timer" aria-label="本关用时">00:00</time></div>
-    </div>
     <div id="board" role="img" aria-label="重力迷宫，钢珠从左上角出发，到达右下角的格子旗即可过关">
       <div id="float">
         <canvas id="trim" hidden></canvas>
@@ -50,45 +37,71 @@
         <canvas id="marble"></canvas>
       </div>
     </div>
-    <section id="actions" aria-label="游戏操作">
-      <div class="row" id="idle">
-        <button class="primary" id="start" disabled><svg hidden aria-hidden="true"><use href="#device"/></svg><span>正在加载</span></button>
-        <button class="aux" id="switch" hidden></button>
-      </div>
-      <div class="row" id="playing" hidden>
-        <button class="aux" id="reset" aria-label="重开"><svg><use href="#refresh"/></svg><span>重开</span></button>
-        <div class="modes" role="group" aria-label="操控方式">
-          <button id="tilt" aria-pressed="false">重力</button>
-          <button id="swipe" aria-pressed="false">滑动</button>
-        </div>
-        <button class="aux" id="hold" aria-label="暂停"><svg><use href="#pause"/></svg><span>暂停</span></button>
-      </div>
-      <div class="hint">
-        <span id="tip" role="status"></span>
-        <button id="recenter" hidden>重新校准</button>
-      </div>
-    </section>
   </main>
 </div>
+<dialog id="menu" aria-labelledby="menu-title">
+  <header>
+    <h1 id="menu-title"><img src="emblem.svg" width="32" height="32" alt=""><span>重力迷宫</span></h1>
+    <div class="tools">
+      <button class="round" id="sound" aria-label="关闭音效" title="关闭音效"><svg><use href="#volume"/></svg></button>
+      <button id="help">玩法说明</button>
+      <button class="round" id="close-menu" aria-label="返回直尺" title="返回直尺"><svg><use href="#cross"/></svg></button>
+    </div>
+  </header>
+  <div class="status">
+    <div class="clock"><div><svg aria-hidden="true"><use href="#timer"/></svg><span>已暂停</span></div><time id="clock" role="timer">00:00</time></div>
+    <div id="personal-best"><div><svg aria-hidden="true"><use href="#cup"/></svg>最佳用时</div><span>—</span></div>
+  </div>
+  <div class="modes" role="group" aria-label="操控方式">
+    <button id="tilt" aria-pressed="false"><svg aria-hidden="true"><use href="#device"/></svg>重力</button>
+    <button id="swipe" aria-pressed="false"><svg aria-hidden="true"><use href="#drag"/></svg>滑动</button>
+  </div>
+  <div class="hint">
+    <span id="tip" role="status"></span>
+    <button id="recenter" hidden>重新校准</button>
+  </div>
+  <div id="actions">
+    <button class="aux" id="reset"><svg aria-hidden="true"><use href="#refresh"/></svg>重开</button>
+    <button class="primary" id="start">继续游戏</button>
+  </div>
+</dialog>
 <dialog id="calibration" aria-labelledby="calibration-title" aria-describedby="calibration-tip">
-  <h2 id="calibration-title">校准中…</h2>
+  <svg class="device-icon" aria-hidden="true"><use href="#device"/></svg>
+  <h2 id="calibration-title" tabindex="-1" autofocus>重力校准中…</h2>
   <progress id="progress" value="0" max="100" aria-label="校准进度"></progress>
   <p id="calibration-tip" role="status"></p>
-  <button class="aux" id="skip">改用滑动</button>
+  <button class="primary" id="authorize" hidden>允许运动访问并校准</button>
+  <button class="aux" id="skip">退出校准，改用滑动</button>
 </dialog>
+<template id="course-ui">
+  <div class="selectors">
+    <button id="levels" aria-haspopup="dialog" aria-controls="picker" disabled>
+      <span id="number" hidden></span><svg aria-hidden="true"><use href="#ruler"/></svg><span id="level-label">迷宫直尺</span><span class="chevron"></span>
+    </button>
+    <button id="classic" hidden disabled><svg aria-hidden="true"><use href="#ruler"/></svg>迷宫直尺</button>
+  </div>
 <dialog id="picker" aria-labelledby="picker-title" aria-describedby="completion">
   <div class="picker-header">
     <h2 id="picker-title">选择关卡</h2>
     <span id="completion"></span>
     <button class="close" id="close-picker" aria-label="关闭选关"><svg><use href="#cross"/></svg></button>
   </div>
-  <div id="catalog"></div>
+  <div id="catalog">
+    <button id="ruler-card">
+      <img src="previews/ruler.webp" alt="">
+      <span>迷宫直尺<small id="ruler-best"></small></span>
+      <span class="chevron"></span>
+    </button>
+    <div id="collections"></div>
+  </div>
 </dialog>
+</template>
 <template id="guide">
-  <p><b>目标</b>　让钢珠滚进旗洞。点「选择关卡」可换关或查看最佳用时。</p>
+  <p><b>目标</b>　让钢珠从直尺左上角出发，滚进右下角的旗洞。</p>
   <p><b>重力</b>　屏幕略朝上，握稳手机校准。哪边放低，钢珠就往哪边滚。换握姿后可重新校准。</p>
-  <p><b>滑动</b>　在棋盘或空白处按住滑动，也可以用鼠标拖动。拖得越远，倾角越大。松手回正，钢珠靠惯性滑行。</p>
-  <p><b>切换</b>　点「重力」或「滑动」，球位和用时不变。滑动无需校准。</p>
+  <p><b>滑动</b>　在直尺或空白处按住滑动，也可以用鼠标拖动。拖得越远，倾角越大。松手回正，钢珠靠惯性滑行。</p>
+  <p><b>暂停</b>　点右上角的 ⓘ 打开菜单，钢珠和计时都会暂停。关闭菜单可继续游戏。</p>
+  <p><b>切换</b>　选择操控方式后点下方主按钮，保留球位和用时。</p>
 </template>
 <dialog id="modal" aria-labelledby="heading" aria-describedby="info">
   <button class="close" id="close" aria-label="关闭"><svg><use href="#cross"/></svg></button>
@@ -99,7 +112,6 @@
     <button id="ok" class="primary"></button>
     <div id="alternatives" hidden>
       <button id="extra"></button>
-      <button id="calibrate-paused" hidden>重新校准</button>
     </div>
   </div>
 </dialog>
