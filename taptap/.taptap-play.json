@@ -1,0 +1,12 @@
+{
+  "api": "https://play.taptap.com/api/xd/",
+  "game": "u-nuk3gy56cj",
+  "code": "44us9z",
+  "url": "https://play.taptap.com/g/44us9z-tilt-maze",
+  "base": "8cb6f59077aec581a395",
+  "ignore": [
+    "*.md",
+    "LICENSE",
+    "LICENSE.txt"
+  ]
+}

@@ -6,7 +6,10 @@
     "build:pages": "node scripts/build-pages.mjs",
     "test": "node --test tests/*.mjs",
     "test:startup": "npm run build:pages && node scripts/check-startup.mjs",
-    "test:ui": "node scripts/check-ui.mjs"
+    "test:ui": "node scripts/check-ui.mjs",
+    "build:taptap": "node scripts/build-taptap.mjs",
+    "bake:taptap": "node scripts/bake-taptap.mjs",
+    "test:taptap": "npm run build:taptap && node scripts/check-taptap.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.10",

@@ -1,0 +1,17 @@
+{
+  "slug": "tilt-maze",
+  "category": "puzzle",
+  "inputs": ["drag", "tilt", "mouse", "keyboard"],
+  "platforms": ["mobile", "desktop"],
+  "orientation": "portrait",
+  "cover": "cover.webp",
+  "poster": "#dcebf2",
+  "mark": "📏",
+  "ai": true,
+  "takeover": "fresh",
+  "devModel": "GPT-6",
+  "tokenExceptions": [{"model":"GPT-6","version":"v1","reason":"no-counter"}],
+  "modelCredits": [
+    {"model":"GPT-6", "role":"upgrade", "work":"TapTap Play integration, tilt controls, playable demo, localization and testing"}
+  ]
+}

@@ -21,3 +21,16 @@
 - 执行 `npm run test:startup` 检查发布版在其他资源全部不可用时能否仅凭 HTML 绘制三关，并验证启动报错后的重新加载。启动失败时，页面会显示错误信息，点「重新加载」可用新地址重新请求页面。
 - 原有八关及成绩暂时保留。移除 `dist/index.html` 中 `#scene` 的 `data-ruler-only` 属性即可恢复选关入口。本地界面测试会单独验证这项配置。
 - 本地开发仍可直接使用 `dist/`。推送到 `main` 后，GitHub Actions 安装依赖、运行 `npm test` 和 `npm run build:pages`，发布 `artifacts/pages/`。发布版将启动脚本和样式内嵌到同一个 HTML 中，避免手机混用不同版本的缓存。音效仍在首次交互后加载。
+
+## TapTap Play · tilt maze
+
+[在 TapTap Play 上玩 tilt maze](https://play.taptap.com/g/44us9z-tilt-maze)
+
+平台版源码在 `taptap/`，发布目录为 `artifacts/taptap/`。三关布局、碰撞、重力校准、滑动、音效和收星动画与网页版共用。演示用模拟的手机倾角驱动第一关，底部小手机和箭头显示倾斜方向，演示期间不访问传感器。点「开玩」后从起点独立计时。收到重力数据后，画面会显示校准进度条。此时也可以直接拖动切到滑动模式。点 ⓘ 可以切换操控方式或重新校准。电脑上也能用方向键和 WASD。
+
+- `npm run bake:taptap` 用 Chrome 把直尺的静态部分和封面绘制到 `taptap/art/`。修改关卡、刻度或材质后重新执行。演示路线在 `taptap/demo.js`，修改第一关后请用 `npm test` 确认它仍能入洞。
+- `npm run build:taptap` 生成包含中英文文案的独立发布包。构建会保留已有的隐藏文件。平台存档只记录各关最佳用时与音效开关，演示不会写入成绩。
+- `npm run test:taptap` 在本地沙箱模拟平台消息，检查校准、授权拒绝、切换语言、停表、真实拖动通关和收齐五颗星。加 `-- --quick` 可跳过通关测试。截图保存在 `artifacts/taptap-test/`。模拟的传感器数据无法验证真机方向和权限弹窗。
+- 从[官方创作指南](https://play.taptap.com/create/)下载命令行工具到 `artifacts/taptap-play.mjs`。在仓库根目录分别运行 `node artifacts/taptap-play.mjs check artifacts/taptap`、`node artifacts/taptap-play.mjs dev artifacts/taptap` 和 `node artifacts/taptap-play.mjs quality artifacts/taptap --json`。完整检测会在游戏包内的隐藏目录生成报告，该目录不会上传。
+- 默认构建首次从 `taptap/.taptap-play.json` 恢复公开作品的绑定，后续构建保留 CLI 的工作副本。更新前用 `node artifacts/taptap-play.mjs status --dir artifacts/taptap` 核对作品和线上版本。确认新版生效后，把 `artifacts/taptap/.taptap-play.json` 复制回 `taptap/`，让下次构建沿用新的版本号。
+- 社区版发布后会公开。推荐申请与社区版分开，针对具体版本，可用 `node artifacts/taptap-play.mjs recommend status --dir artifacts/taptap` 或在[我的社区作品](https://play.taptap.com/works)查看进度。

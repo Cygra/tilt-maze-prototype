@@ -144,7 +144,7 @@ export function steelBall(lid,bed,height,halfWall,radius) {
   const size=Math.max(48,8*Math.ceil(radius*2.7/8))
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=size
-  const ctx=canvas.getContext('2d')
+  const ctx=canvas.getContext('2d',{willReadFrequently:true})
   const pixels=ctx.createImageData(size,size),disc=sphere(size)
   let prevX,prevY,last,polish
   return (c,view,cx,cy,r,x,y,screenR,ball)=>{

@@ -2,8 +2,8 @@
 // Positive z is toward the viewer. The two textured horizontal planes use
 // the same pinhole projection as the mesh and marble.
 export const W=1100, VIEW=W*1.1
-const D=3940, SCALE=.98, RAD=Math.PI/180
-export function pose(x=0,y=0,amount=1,flat=false) {
+const SCALE=.98, RAD=Math.PI/180
+export function pose(x=0,y=0,amount=1,flat=false,D=3940) {
   // The thin ruler lies nearly flat, keeping the graduation spacing legible.
   const shift=flat?-8:-44
   const pitch=((flat?6:21)-7.5*y*amount)*RAD, yaw=7.5*x*amount*RAD

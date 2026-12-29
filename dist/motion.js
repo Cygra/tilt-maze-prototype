@@ -31,7 +31,8 @@ export function control(frame,g) {
 }
 
 export class Motion {
-  constructor() {
+  constructor(driver=null) {
+    this.driver=driver
     this.onOrient = e => {
       if (!Number.isFinite(e.beta) || !Number.isFinite(e.gamma)) return
       if (this.source==='motion' && this.neutral) return
@@ -71,6 +72,10 @@ export class Motion {
   listen() {
     this.listening=true
     this.last=performance.now()
+    if(this.driver){
+      this.driver.start(reading=>this.sample('host',reading),reason=>this.sensorFailure?.(reason))
+      return
+    }
     window.addEventListener('deviceorientation',this.onOrient)
     window.addEventListener('devicemotion',this.onMotion)
   }
@@ -88,6 +93,8 @@ export class Motion {
     this.saved=null
   }
   off() {
+    if(this.listening&&this.driver)this.driver.stop()
+    this.sensorFailure=null
     this.listening=false
     this.epoch=(this.epoch||0)+1
     this.value=this.neutral=this.source=null
@@ -102,8 +109,8 @@ export class Motion {
     const fail = reason=>{ if(epoch===this.epoch){this.off(); onError(reason)} }
     const orientation=window.DeviceOrientationEvent
     const motion=window.DeviceMotionEvent
-    if(!orientation && !motion) return fail('missing')
-    if(this.needsGesture) {
+    if(!this.driver&&!orientation && !motion) return fail('missing')
+    if(!this.driver&&this.needsGesture) {
       try {
         const permission=await permissionProvider().requestPermission()
         if(epoch!==this.epoch)return
@@ -114,6 +121,7 @@ export class Motion {
         return fail(error?.name==='NotAllowedError'?'gesture':'denied')
       }
     }
+    this.sensorFailure=fail
     this.listen()
     const start=performance.now()
     let still=0, lastIssue=''

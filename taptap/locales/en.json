@@ -1,0 +1,23 @@
+{
+  "_meta": {
+    "title":"tilt maze",
+    "desc":"Roll a steel marble through three see-through rulers. Beat your time and find five stars hidden in the last maze.",
+    "tags":["Maze","Tilt","Physics","Puzzle"],
+    "howto":["Hold still to calibrate, then tilt your phone to roll the marble", "Or drag to steer. Drag farther to tilt more", "Reach the checkered flag as fast as you can", "Collect five optional stars in the last maze"],
+    "hint":"Tilt or drag to roll the marble to the flag"
+  },
+  "help":"How to play", "menu":"Game settings", "back":"Back to the ruler", "close":"Close", "levels":"Select a maze",
+  "stage":"Maze {n}", "demo":"Demo", "paused":"Paused", "stars":"Stars", "best":"Best time",
+  "controls":"Controls", "tilt":"Tilt", "swipe":"Drag", "center":"Recalibrate", "reset":"Restart", "continue":"Resume", "start":"Calibrate",
+  "soundOn":"Turn sound on", "soundOff":"Turn sound off",
+  "hold":"Hold still with the screen facing up", "still":"Keep your phone steady", "angle":"Hold your phone a little flatter", "unstable":"Hold your phone steady",
+  "calibrating":"Calibrating…", "skip":"Stop and use drag controls", "useSwipe":"Use drag controls", "progress":"Calibration progress",
+  "calibrated":"Tilt calibrated", "dragInstead":"Or drag to use touch controls",
+  "noTilt":"Tilt unavailable. Drag to steer.",
+  "missing":"No motion data", "denied":"Motion access denied", "disabled":"Motion controls are off", "hintMissing":"Check motion access on your device and in TapTap Play, or keep playing by dragging.",
+  "tipTilt":"Tilt to steer", "tipDrag":"Drag to steer. Release to coast.", "startDrag":"Drag to roll the marble to the flag", "startTilt":"Tilt to reach the flag",
+  "switch":"Switch to maze {n}?", "switchButton":"Switch maze", "keep":"Stay here", "resetTitle":"Restart this maze?", "resetButton":"Restart", "resetInfo":"The marble and timer will reset. You’ll keep your best time.", "return":"Back to menu",
+  "won":"Maze {n} cleared!", "complete":"All 3 mazes cleared!", "record":"New best time", "first":"Back to maze 1", "next":"Next maze", "again":"Play again", "scoreStars":"{n} of 5 stars",
+  "unavailable":"Maze not loaded", "tryAgain":"Check your connection and try again.",
+  "guide":[["Goal","Roll the marble from the top left to the flag at the bottom right."],["Stars","Find five stars in maze 3. Each one lights up at the top of the ruler. You can finish without them."],["Tilt","Hold still with the screen facing up to calibrate. Lower one edge to roll that way. Recalibrate if you change your grip."],["Drag","Press and drag anywhere. Drag farther to tilt more. Release to coast. You can also use the arrow keys or WASD."],["Pause","Tap ⓘ to pause the clock, see your times, choose a maze or switch controls."]]
+}
