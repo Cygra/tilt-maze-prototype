@@ -15,6 +15,7 @@
   <symbol id="muted" viewBox="0 0 24 24"><path d="M11 4 5.8 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.8l5.2 4z" fill="currentColor" stroke-width="1.4"/><path d="m16 9 5 6m0-6-5 6"/></symbol>
   <symbol id="info-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" stroke-width="1.8"/><circle cx="12" cy="7.5" r="1.35" fill="currentColor" stroke="none"/><path d="M11 11h1v5.5m-1.5 0h3"/></symbol>
   <symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4M12 2v3.2M18 7.7l1.8-1.8M12 14l2.5-4"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="M12 1.8 15.2 8.1 22.3 9.2 17.1 14.3 18.4 21.5 12 18.1 5.6 21.5 6.9 14.3 1.7 9.2 8.8 8.1Z"/></symbol>
   <symbol id="ruler" viewBox="0 0 24 24"><g transform="rotate(-45 12 12)"><rect x="1" y="7" width="22" height="10" rx="2"/><path d="M6 7v4m4-4v2m4-2v4m4-4v2"/></g></symbol>
   <symbol id="device" viewBox="0 0 32 32">
     <g transform="rotate(16 16 16)"><rect x="9" y="4" width="14" height="24" rx="3"/><path d="M14.5 24H17.5"/></g>
@@ -48,8 +49,10 @@
       <button class="round" id="close-menu" aria-label="返回直尺" title="返回直尺"><svg><use href="#cross"/></svg></button>
     </div>
   </header>
+  <div id="stages" role="group" aria-label="直尺选关"></div>
   <div class="status">
     <div class="clock"><div><svg aria-hidden="true"><use href="#timer"/></svg><span>已暂停</span></div><time id="clock" role="timer">00:00</time></div>
+    <div id="collected" hidden><div><svg aria-hidden="true"><use href="#star"/></svg>已收集</div><span></span></div>
     <div id="personal-best"><div><svg aria-hidden="true"><use href="#cup"/></svg>最佳用时</div><span>—</span></div>
   </div>
   <div class="modes" role="group" aria-label="操控方式">
@@ -98,9 +101,10 @@
 </template>
 <template id="guide">
   <p><b>目标</b>　让钢珠从直尺左上角出发，滚进右下角的旗洞。</p>
+  <p><b>收星</b>　第三关有 5 颗金星。用钢珠碰到星星，尺头就会亮起一颗。没集齐也能过关。</p>
   <p><b>重力</b>　屏幕略朝上，握稳手机校准。哪边放低，钢珠就往哪边滚。换握姿后可重新校准。</p>
   <p><b>滑动</b>　在直尺或空白处按住滑动，也可以用鼠标拖动。拖得越远，倾角越大。松手回正，钢珠靠惯性滑行。</p>
-  <p><b>暂停</b>　点右上角的 ⓘ 打开菜单，钢珠和计时都会暂停。关闭菜单可继续游戏。</p>
+  <p><b>暂停</b>　点右上角的 ⓘ 暂停游戏和计时，可以选关或继续游戏。</p>
   <p><b>切换</b>　选择操控方式后点下方主按钮，保留球位和用时。</p>
 </template>
 <dialog id="modal" aria-labelledby="heading" aria-describedby="info">

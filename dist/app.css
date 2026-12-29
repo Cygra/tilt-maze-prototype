@@ -109,12 +109,23 @@ dialog h2{margin:13px 0 11px;font-size:1.55rem;letter-spacing:.03em}
 .round,.close{border-radius:50%;width:40px;height:40px}
 .round svg{width:20px;height:20px}
 #help{color:#126994;font-size:14px;min-height:40px;padding:0 5px}
+#stages{display:flex;gap:8px;margin-top:18px}
+#stages button{flex:1;min-height:60px;flex-direction:column;gap:2px;border-radius:14px;border:1px solid #b8d3e3;background:#fff;color:#24516e}
+#stages small{font-weight:500;font-size:13px;color:#52758e}
+#stages [aria-current=step]{background:#ddf3ff;border-color:#1380b5;box-shadow:inset 0 0 0 1px #1380b5;color:#075f92}
+#stages [aria-current=step] small{color:#126994}
+#stages:not([hidden])+.status{margin-block:16px}
 .status{margin:22px 0;border-block:1px solid #cfe2ec;padding:15px 0}
-.status>div{width:50%;min-width:0}
+.status>div{flex:1;min-width:0}
 .status>div+div{border-left:1px solid #cfe2ec}
 .status>div>div{justify-content:center;gap:5px;font-size:14px;color:#45708a;line-height:20px}
 .status svg{color:#1681af;width:18px;height:18px}
-#clock,#personal-best span{display:block;font-size:25px;line-height:1.2;font-weight:700;letter-spacing:.03em;margin-top:5px}
+#clock,#personal-best span,#collected span{display:block;font-size:25px;line-height:1.2;font-weight:700;letter-spacing:.03em;margin-top:5px}
+#collected:not([hidden]){flex:.82}
+#collected:not([hidden])~#personal-best span,.status:has(#collected:not([hidden])) #clock,#collected span{font-size:21px}
+.star-result{display:flex;justify-content:center;gap:7px;margin-top:15px}
+.star-result svg{height:32px;width:32px;stroke:#9ebcd0;fill:#e3f1fa;stroke-width:1.4}
+.star-result .earned,#collected svg{fill:#ffcf33;stroke:#c67b05;filter:drop-shadow(0 2px 1px #ef97082b)}
 .modes{padding:4px;border-radius:28px;background:#dfeef6;border:1px solid #cadae6}
 .modes button{height:42px;flex:1;border-radius:24px;color:#45647b}
 .modes svg{width:22px;height:22px}
@@ -147,11 +158,16 @@ dialog h2{margin:13px 0 11px;font-size:1.55rem;letter-spacing:.03em}
   #actions{gap:8px}
   #actions button{font-size:15px;padding:0 14px}
   #clock,#personal-best span{font-size:22px}
+  #collected:not([hidden])~#personal-best span,.status:has(#collected:not([hidden])) #clock,#collected span{font-size:18px}
   .hint{font-size:13px;gap:5px}
 }
 @media(max-height:465px) and (orientation:landscape){
   #menu,#modal,#calibration{padding:13px 18px;border-radius:21px}
-  #menu{width:min(94vw,450px)}
+  #menu{width:min(94vw,450px);padding-block:8px}
+  #stages{margin-top:5px}
+  #stages button{min-height:36px;flex-direction:row;gap:6px;font-size:14px}
+  #stages small{font-size:12px}
+  #stages:not([hidden])+.status{margin-block:6px;padding:5px 0}
   .status{padding:7px 0;margin:8px 0}
   #clock,#personal-best span{font-size:21px;margin-top:2px}
   #actions{margin-top:0}

@@ -67,7 +67,7 @@ function roll(g,path,swipe) {
   const ball=newBall(g),i=g.level
   // Send accelerometer samples or a finger position in screen pixels.
   // Both inputs drive the real physics, never move the marble directly.
-  let won=false,t=0,goal=1
+  let won=false,t=0,goal=1,pickups=0
   if(swipe) swipe.start({clientX:180,clientY:600})
   else {
     signal(28,0)
@@ -81,12 +81,39 @@ function roll(g,path,swipe) {
     if(swipe) swipe.move({clientX:180+Math.round(64*ux/scale),clientY:600+Math.round(64*uy/scale)},360)
     else signal(28+14*uy/scale,16*ux/scale)
     const [ax,ay]=(swipe || controller).input(1/60)
-    for(let k=0;k<3&&!won;k++)won=step(g,ball,ax,ay,1/180).won
+    for(let k=0;k<3&&!won;k++){
+      const result=step(g,ball,ax,ay,1/180)
+      if(result.pickup)pickups++
+      won=result.won
+    }
     if(Math.hypot(dx,dy)<.092 && goal<path.length-1)goal++
     t++
   }
   assert(won,(swipe?'Swipe':'Tilt')+' cannot complete level '+i+' at target '+goal+': '+JSON.stringify(ball))
+  const expected=g.stars.filter(star=>path.includes(g.centers.indexOf(star)))
+  assert.equal(pickups,expected.length)
+  assert.deepEqual(new Set(ball.collected.keys()),new Set(expected))
   return t
+}
+
+// Visit each star in turn. Some require leaving the direct route and
+// retracing a branch. Use the same physics and both input modes.
+function starRoute(g){
+  const route=[0]
+  for(const point of [...g.stars,g.end]){
+    const target=g.centers.indexOf(point),queue=[[route.at(-1)]],seen=new Set(queue[0])
+    for(const path of queue){
+      if(path.at(-1)===target){
+        route.push(...path.slice(1))
+        break
+      }
+      for(const j of g.links[path.at(-1)])if(!seen.has(j)){
+        seen.add(j);queue.push([...path,j])
+      }
+    }
+    assert.equal(route.at(-1),target)
+  }
+  return route
 }
 
 let prev=null
@@ -103,9 +130,9 @@ for(let i=0;i<sizes.length;i++) {
   const bends=paths.map(p=>countTurns(g,p))
   const forks=g.links.filter(adj=>adj.length>=3).length
   const onRoute=paths.map(p=>p.filter(j=>g.links[j].length>=3).length)
-  if(prev && classic){
+  if(prev && (classic||g.stage>1)){
     assert(diameter<prev.diameter*.9,'Ball must visibly shrink')
-    assert(g.radius<prev.radius)
+    if(classic)assert(g.radius<prev.radius)
     assert(g.centers.length>prev.cells && g.walls.length>prev.walls)
     assert(forks>prev.forks && Math.min(...onRoute)>prev.onRoute)
     assert(Math.min(...lengths)>prev.longest,'An alternate route created a shortcut')
@@ -116,7 +143,16 @@ for(let i=0;i<sizes.length;i++) {
     onRoute:Math.max(...onRoute),longest:lengths.at(-1),maxTurns:Math.max(...bends),screenDistance:lengths[0]*scale}
   const frames=paths.map(p=>roll(g,p))
   const swipeFrames=paths.map(p=>roll(g,p,new Swipe()))
-  console.log(i===rulerLevel?'Classic ruler':'Level '+(i+1), 'all routes solved:',paths.length,'steps:',lengths[0],'-',lengths.at(-1),
+  assert.equal(g.stars.length,g.stage===3?5:0)
+  if(g.stars.length){
+    assert.equal(new Set(g.stars).size,5)
+    assert(g.stars.every(s=>s!==g.start&&s!==g.end))
+    assert(g.stars.some(s=>!paths[0].includes(g.centers.indexOf(s))))
+    const route=starRoute(g)
+    roll(g,route);roll(g,route,new Swipe())
+    console.log('All five stars collected on a',route.length-1,'step route with swipe and tilt.')
+  }
+  console.log(g.stage?'Ruler '+g.stage:'Level '+(i+1), 'all routes solved:',paths.length,'steps:',lengths[0],'-',lengths.at(-1),
     'turns:',Math.min(...bends),'-',Math.max(...bends),'forks:',forks,'ball %:',(diameter*100).toFixed(2),
     'tilt frames:',Math.min(...frames),'-',Math.max(...frames),'swipe frames:',Math.min(...swipeFrames),'-',Math.max(...swipeFrames))
   // Check every drawn obstacle for penetrations and every gap for clearance.
@@ -134,7 +170,7 @@ for(let i=0;i<sizes.length;i++) {
     const n=Math.sqrt(w.inv),nx=w.dy*n,ny=-w.dx*n
     for (const side of [-1,1]){
       const d=side*(w.r+g.radius+.02)
-      const v={x:a+nx*d,y:b+ny*d,vx:-5*side*nx,vy:-5*side*ny,angle:0}
+      const v={...newBall(g),x:a+nx*d,y:b+ny*d,vx:-5*side*nx,vy:-5*side*ny}
       for(let k=0;k<16;k++)step(g,v,-side*nx,-side*ny,1/155)
       assert(((v.x-a)*nx+(v.y-b)*ny)*side>=w.r+g.radius-1e-4,'wall crossing level '+i)
     }

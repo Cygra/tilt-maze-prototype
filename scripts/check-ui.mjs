@@ -69,10 +69,10 @@ async function checkTrim(page,n){
 
 // Feed pointer moves to the game from the observed ball position. The real
 // animation loop, input mapping and collisions must carry it into the hole.
-async function solve(page){
+async function solve(page,collect=false){
   await page.mouse.move(160,320)
   await page.mouse.down()
-  await page.evaluate(async()=>{
+  await page.evaluate(async collect=>{
     const {Painter}=await import('./board.js')
     const draw=Painter.prototype.ball
     const scene=document.getElementById('scene')
@@ -84,17 +84,21 @@ async function solve(page){
       draw.call(this,v,sink)
       if(sink){Painter.prototype.ball=draw;return}
       if(!path){
-        const {links,centers}=this.g
-        const visited=new Set()
-        function walk(i){
-          visited.add(i)
-          if(i===centers.length-1)return [centers[i]]
-          for(const j of links[i])if(!visited.has(j)){
-            const tail=walk(j)
-            if(tail)return [centers[i],...tail]
+        const {links,centers,stars,end}=this.g
+        path=[centers[0]]
+        for(const target of collect?[...stars,end]:[end]){
+          const visited=new Set()
+          function walk(i){
+            visited.add(i)
+            if(centers[i]===target)return [centers[i]]
+            for(const j of links[i])if(!visited.has(j)){
+              const tail=walk(j)
+              if(tail)return [centers[i],...tail]
+            }
           }
+          path.push(...walk(centers.indexOf(path.at(-1))).slice(1))
         }
-        path=walk(0).slice(1)
+        path.shift()
       }
       const dx=path[0][0]-v.x,dy=path[0][1]-v.y
       if(Math.hypot(dx,dy)<.12 && path.length>1)path.shift()
@@ -103,8 +107,8 @@ async function solve(page){
       move(k*x,k*y)
     }
     move(40,0)
-  })
-  await page.waitForSelector('#info strong',{timeout:52000})
+  },collect)
+  await page.waitForSelector('#info strong',{timeout:100000})
   await page.mouse.up()
   await sound(page,1140)
 }
@@ -220,19 +224,39 @@ async function ruler(){
   assert.equal(await page.textContent('#clock'),value)
   await snap(page,'menu')
   await page.click('#help')
-  assert.doesNotMatch(await page.innerText('#modal'),/经典模式|关卡|选关|换关/)
+  assert.match(await page.innerText('#modal'),/第三关有 5 颗金星/)
   await page.click('#ok')
-  assert.doesNotMatch(await page.innerText('#menu'),/经典模式|第 \d+ 关/)
+  assert.equal(await page.locator('#stages button').count(),3)
+  assert.equal(await page.textContent('#stages [aria-current=step] small'),'6 × 15')
   await page.keyboard.press('Escape')
   await checkClean(page)
   await snap(page,'clean-ruler')
   await solve(page)
-  assert.equal(await page.textContent('#heading'),'成功入洞！')
-  assert.equal(await page.locator('#modal button:visible').count(),1)
-  assert.equal(await page.textContent('#ok'),'再玩一次')
+  assert.equal(await page.textContent('#heading'),'第 1 关通过！')
+  assert.equal(await page.textContent('#ok'),'下一关')
   const best=await page.evaluate(()=>Number(localStorage.getItem('tilt.v1.best.ruler')))
   assert(best>0)
   const score=await page.textContent('#info strong')
+  await page.click('#ok')
+  assert.match(await page.getAttribute('#board','aria-label'),/第 2 关/)
+  await checkClean(page)
+  await snap(page,'ruler-2')
+  await menu(page)
+  assert.equal(await page.textContent('#personal-best span'),'—')
+  await page.click('#close-menu')
+  await solve(page)
+  assert.equal(await page.textContent('#heading'),'第 2 关通过！')
+  assert.equal(await page.textContent('#ok'),'下一关')
+  await page.click('#ok')
+  assert.match(await page.getAttribute('#board','aria-label'),/第 3 关，.*已收集 0 \/ 5/)
+  await checkClean(page)
+  await snap(page,'ruler-3')
+  await solve(page,true)
+  assert.equal(await page.textContent('#heading'),'全部 3 关通过！')
+  assert.equal(await page.locator('.star-result .earned').count(),5)
+  assert.equal(await page.textContent('#ok'),'从第一关开始')
+  await snap(page,'ruler-clear')
+  for(const n of [2,3])assert(await page.evaluate(n=>Number(localStorage.getItem('tilt.v1.best.ruler.'+n))>0,n))
   await page.click('#ok')
   assert.equal(await page.textContent('#clock'),'00:00')
   assert.equal(await page.getAttribute('#board','data-kind'),'ruler')
@@ -245,7 +269,38 @@ async function ruler(){
   assert.equal(await page.evaluate(()=>localStorage.getItem('tilt.v1.best.0')),'12.5')
   await snap(page,'ruler-best')
   await page.close()
-  console.log('Ruler only: no picker or old assets, clean play, full solution, best time and replay passed')
+  console.log('Rulers: clean play, three stages, all five stars, separate records and replay passed')
+}
+
+async function pickups(){
+  const page=await open({reducedMotion:'no-preference'})
+  await exitCalibration(page)
+  await menu(page)
+  await page.click('#stages button:nth-child(3)')
+  await page.click('#ok')
+  await page.mouse.move(130,390)
+  await page.mouse.down()
+  await page.mouse.move(230,390)
+  await page.waitForSelector('#board[aria-label*="已收集 1 / 5"]')
+  await snap(page,'ruler-burst')
+  await page.mouse.up()
+  await sound(page,450)
+  await menu(page)
+  assert.equal(await page.textContent('#collected span'),'1 / 5')
+  await page.click('#stages button:nth-child(2)')
+  await page.click('#extra')
+  assert.equal(await page.textContent('#collected span'),'1 / 5')
+  await page.click('#close-menu')
+  await page.waitForTimeout(1000)
+  await menu(page)
+  assert.equal(await page.textContent('#collected span'),'1 / 5')
+  assert.equal(await page.evaluate(()=>played.filter(c=>c.duration===450).length),1)
+  await page.click('#reset')
+  await page.click('#ok')
+  assert.match(await page.getAttribute('#board','aria-label'),/第 3 关，.*已收集 0 \/ 5/)
+  await checkClean(page)
+  await page.close()
+  console.log('Star pickup, sound, pause, switch cancellation and reset passed')
 }
 
 async function mobile(){
@@ -374,7 +429,7 @@ async function layouts(withCourses=false){
     await page.setViewportSize({width,height})
     const issues=await page.evaluate(()=>{
       const get=s=>document.querySelector(s),rect=s=>get(s).getBoundingClientRect()
-      const issues=[],ids=['h1','.tools','#levels','#classic','#personal-best','.clock','#reset','.modes','#start','.hint'].filter(s=>get(s)&&rect(s).width)
+      const issues=[],ids=['h1','.tools','#stages','#levels','#classic','#personal-best','#collected','.clock','#reset','.modes','#start','.hint'].filter(s=>get(s)&&rect(s).width)
       const panel=get('#menu')
       if(!get('#catalog') && (panel.scrollWidth>panel.clientWidth||panel.scrollHeight>panel.clientHeight))issues.push('menu overflow')
       if(!get('#catalog')){
@@ -407,9 +462,10 @@ async function layouts(withCourses=false){
 }
 
 try{
+  await pickups()
+  await layouts()
   await ruler()
   await mobile()
-  await layouts()
   if(!process.env.MAZE_URL){
     await gameplay()
     await completeOutOfOrder()

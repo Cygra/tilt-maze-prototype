@@ -12,12 +12,15 @@ export const levels = [
   {size: 6, kind: 'hex', seed: 51571, radius: .178, wr: .068, detours: [[6,14],[34,45],[98,107],[88,89]]},
   ...winter.map(spec=>({...spec,collection:'冬日特辑'}))
 ]
-// The ruler has its own record and is outside the numbered campaign.
+// Keep the original ruler at the same index, separate from the archived set.
 export const rulerLevel=levels.length
-export const sizes=[...levels,{
-  kind:'ruler', name:'迷宫直尺', collection:'直尺', size:6, height:15,
-  radius:.312, wr:.066, seed:1087, detours:[[21,22],[46,47]]
-}]
+export const rulers=[
+  {size:6, height:15, seed:1087, detours:[[21,22],[46,47]]},
+  {size:8, height:20, seed:7442, detours:[[22,30],[67,68],[120,121]]},
+  {size:10, height:25, seed:77700, detours:[[23,24],[130,140],[207,208],[213,214]],
+    stars:[2,68,102,167,224]}
+].map((spec,i)=>({...spec,kind:'ruler',name:'迷宫直尺',collection:'直尺',stage:i+1,radius:.312,wr:.066}))
+export const sizes=[...levels,...rulers]
 const root3 = Math.sqrt(3)
 const sq = x => x*x
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -109,11 +112,12 @@ export function maze(level) {
   }
   const outer=border.map((p,i)=>makeWall(p,border[(i+1)%border.length],wr))
   return {level,centers,border,links,walls,outer,solid:[...walls,...outer],
+    stage:spec.stage,stars:(spec.stars||[]).map(i=>centers[i]),
     ...(spec.rim ? {rim:spec.rim} : {}),
     radius,wr,start:centers[0],end:centers[centers.length-1]}
 }
 export function newBall(game) {
-  return {x:game.start[0],y:game.start[1],vx:0,vy:0,angle:0}
+  return {x:game.start[0],y:game.start[1],vx:0,vy:0,angle:0,time:0,collected:new Map()}
 }
 export function step(game,ball,ax,ay,dt) {
   // Viscous rolling resistance and small, sub-radius timesteps for hard impacts.
@@ -145,6 +149,16 @@ export function step(game,ball,ax,ay,dt) {
     }
     if(!hit) break
   }
+  // Record contact after resolving the walls. The simulation clock freezes
+  // during a pause, so a burst can resume at exactly the same point.
+  v.time+=dt
+  let pickup=false
+  for(const star of game.stars){
+    if(!v.collected.has(star) && sq(v.x-star[0])+sq(v.y-star[1])<=sq(game.radius+.3)){
+      v.collected.set(star,v.time)
+      pickup=true
+    }
+  }
   const won=sq(v.x-game.end[0])+sq(v.y-game.end[1]) < sq(.305)
-  return {impact,won}
+  return {impact,won,pickup}
 }

@@ -1,10 +1,11 @@
 import {W} from './volume.js'
 import {disk,stroke} from './finish.js'
+import {rulers} from './world.js'
 
 // Room above the maze for the hanging hole, and on its right for the scale.
 // The same offset is used for the walls, ball, pocket and reflection map.
 export function rulerMetrics(g){
-  const scale=63
+  const scale=378/rulers[g.stage-1].size
   return {cx:519,cy:590.5,scale,diameter:2*g.radius*scale/W}
 }
 
@@ -46,10 +47,15 @@ function plane(c,x,y,s,angle){
   paint(c,new Path2D('M-40 -9 41 -26 -16 3Z'),'#fff')
   c.restore()
 }
-function print(c){
+function print(c,stage){
   c.save()
   c.clip(round(323,28,394,1043,18))
-  c.fillStyle=linear(c,380,30,630,1060,'#089ad5e6','#46d1ecdc','#25bfe9de','#108ed6e6')
+  const inks=[
+    ['#089ad5e6','#46d1ecdc','#25bfe9de','#108ed6e6'],
+    ['#008faee6','#32d5c8e6','#18c4c5e6','#008faee6'],
+    ['#1764bff2','#448debf2','#277edbf2','#204bb4f2']
+  ]
+  c.fillStyle=linear(c,380,30,630,1060,...inks[stage-1])
   c.fillRect(320,20,400,1060)
   c.fillStyle=linear(c,323,0,717,0,'#0365a54f','#2bd7ff00','#abf6ff13','#0886ab00','#04659a57')
   c.fillRect(320,20,400,1060)
@@ -80,13 +86,25 @@ function print(c){
   c.restore()
 }
 
-function headerArt(c){
+function headerArt(c,g){
   c.save()
   c.translate(450,67)
   c.transform(1,0,-.24,1,0,0)
   for(const [i,color] of ['#ff6960','#ffda58','#fffdeb'].entries()){
     c.fillStyle=color;c.fillRect(-34,-12+i*10,27,7)
   }
+  c.restore()
+  c.save()
+  c.translate(537,g.stars.length?53:67)
+  c.transform(1,0,-.22,1,0,0)
+  c.textAlign='right'
+  c.fillStyle='#fff'
+  c.font='bold 39px Arial, sans-serif'
+  c.fillText(String(g.stage).padStart(2,'0'),-5,14)
+  c.fillStyle='#d3f7ff'
+  c.fillRect(4,-12,2.5,26)
+  c.font='bold 25px Arial, sans-serif'
+  c.fillText(String(rulers.length).padStart(2,'0'),44,12)
   c.restore()
   plane(c,668,68,.86,-.04)
 }
@@ -109,20 +127,23 @@ function graduations(c){
   c.restore()
 }
 
-function markers(c,g,unit){
-  const [sx,sy]=unit(g.start), [x,y]=unit(g.end)
-  disk(c,sx,sy,25,'#e2ffff6b','#fffbd4',2.5)
+function markers(c,g,unit,ratio){
+  c.save()
+  c.translate(...unit(g.start));c.scale(ratio,ratio)
+  disk(c,0,0,25,'#e2ffff6b','#fffbd4',2.5)
   for(let i=0;i<3;i++){
-    const a=sx+34+i*13
-    paint(c,new Path2D(`M${a} ${sy-9}l9 9 -9 9h7l9 -9 -9 -9Z`),['#fff','#fffefaab','#fffefa75'][i])
+    const a=34+i*13
+    paint(c,new Path2D(`M${a} -9l9 9 -9 9h7l9 -9 -9 -9Z`),['#fff','#fffefaab','#fffefa75'][i])
   }
+  c.restore()
   // Printed chequered pennant and a bright ferrule distinguish the empty
   // pocket from the moving, mirror-finished ball.
-  disk(c,x,y+2,27,'#07547d99')
-  disk(c,x,y,26.5,linear(c,x-15,y-17,x+14,y+21,'#fff0a2','#ffab40','#f16525','#ffcb58'),'#fff7ce',2)
-  disk(c,x,y,20,linear(c,x,y-13,x,y+18,'#01192b','#053754','#145370'),'#ac481c',1.8)
   c.save()
-  c.translate(x-10,y-6)
+  c.translate(...unit(g.end));c.scale(ratio,ratio)
+  disk(c,0,2,27,'#07547d99')
+  disk(c,0,0,26.5,linear(c,-15,-17,14,21,'#fff0a2','#ffab40','#f16525','#ffcb58'),'#fff7ce',2)
+  disk(c,0,0,20,linear(c,0,-13,0,18,'#01192b','#053754','#145370'),'#ac481c',1.8)
+  c.translate(-10,-6)
   c.rotate(-.12)
   stroke(c,new Path2D('M0 9V-47'),'#143756',6)
   stroke(c,new Path2D('M0 9V-47'),'white',3)
@@ -136,7 +157,7 @@ function markers(c,g,unit){
   c.restore()
 }
 
-function bottom(c,body,noise){
+function bottom(c,body,noise,g){
   // The notebook shows through the edges, the clear flange and the punch.
   paint(c,body,linear(c,312,0,789,0,'#98d5e699','#e3fcff68','#58c2e056','#c0eff666','#deffff49'))
   stroke(c,body,'#32607b99',3)
@@ -145,13 +166,13 @@ function bottom(c,body,noise){
   stroke(c,shell(9),'#f6ffffc4',3)
   c.save()
   c.clip(body,'evenodd')
-  print(c)
+  print(c,g.stage)
   c.restore()
   disk(c,369,67,30,null,linear(c,353,45,385,89,'#1b617e','#9be2f7','#f9ffff'),9)
   disk(c,369,67,26,null,'#416b8199',1.5)
   c.fillStyle=linear(c,717,0,789,0,'#548dad69','#c5ffff32','#fff3','#fff5','#2b7cae30')
   c.fillRect(717,29,68,1040)
-  headerArt(c)
+  headerArt(c,g)
   graduations(c)
   c.save()
   c.clip(body,'evenodd')
@@ -161,20 +182,20 @@ function bottom(c,body,noise){
 }
 
 export function rulerArt(c,g,unit,path,w,noise){
-  const body=shell()
-  bottom(c,body,noise)
-  markers(c,g,unit)
+  const body=shell(),ratio=rulerMetrics(g).scale/63
+  bottom(c,body,noise,g)
+  markers(c,g,unit,ratio)
   const [x,y]=unit(g.border[0]),[u,v]=unit(g.border[2])
   const rails=new Path2D(path)
-  rails.addPath(round(x,y,u-x,v-y,12))
+  rails.addPath(round(x,y,u-x,v-y,12*ratio))
 
   // Refraction at the foot of a rib gives a short blue shadow followed by
   // a narrow line of concentrated light. Its crown moves on a separate plane.
   c.save()
-  c.shadowColor='#004275b8';c.shadowOffsetX=6;c.shadowOffsetY=10;c.shadowBlur=10
+  c.shadowColor='#004275b8';c.shadowOffsetX=6*ratio;c.shadowOffsetY=10*ratio;c.shadowBlur=10*ratio
   stroke(c,rails,'#1473939e',w*2+1)
   c.restore()
-  c.save();c.translate(2.6,4)
+  c.save();c.translate(2.6*ratio,4*ratio)
   stroke(c,rails,'#cfffffc9',w*2-1)
   c.restore()
   stroke(c,rails,'#00527cab',w*2)
@@ -193,7 +214,7 @@ export function rulerArt(c,g,unit,path,w,noise){
   stroke(top,rails,'#0d658c8c',w*2+2.6)
   stroke(top,rails,edge,w*2)
   stroke(top,rails,'#3b9fc889',w*1.24)
-  top.save();top.translate(-1.9,-1.9)
+  top.save();top.translate(-1.9*ratio,-1.9*ratio)
   stroke(top,rails,'#f5fffff0',w*.62)
   top.restore()
   return top.canvas

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {maze,sizes,rulerLevel} from '../dist/world.js'
+import {maze,sizes} from '../dist/world.js'
 import {boardMetrics} from '../dist/board.js'
 import {gravity,basis,control} from '../dist/motion.js'
 import {W,VIEW,pose,railCuts,joinery,drawFaces} from '../dist/volume.js'
@@ -26,9 +26,11 @@ for(const level of sizes.keys()) {
     assert(rails.some(({a,b})=>ends.every(p=>dist(a,p)+dist(p,b)-dist(a,b)<1e-6)),
       'A visible rail does not match its collision segment')
   }
-  if(level===rulerLevel){
+  if(g.stage){
     // The clear case has two planes, with the scale to the right of the maze.
     const start=unit(g.start),end=unit(g.end)
+    assert(dist(unit(g.border[0]),[330,118])<1e-6)
+    assert(dist(unit(g.border[2]),[708,1063])<1e-6)
     assert(start[0]<cx && start[1]<cy && end[0]>cx && end[1]>cy)
     for(let a=0;a<360;a+=5){
       const p=pose(Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180),1,true)

@@ -1,5 +1,5 @@
 import {stars} from './space.js'
-import {maze,sizes,levels,rulerLevel,newBall,step} from './world.js'
+import {maze,sizes,levels,rulers,rulerLevel,newBall,step} from './world.js'
 import {Motion} from './motion.js'
 import {Swipe} from './swipe.js'
 import {Sound} from './sound.js'
@@ -18,8 +18,12 @@ const picker=$('picker')
 const device=new Motion(), swipe=new Swipe()
 const get = key => {try{return localStorage.getItem('tilt.v1.'+key)}catch{return null}}
 const set = (key,v) => {try{localStorage.setItem('tilt.v1.'+key,v)}catch{}}
-const bestKey = i => i===rulerLevel ? 'best.ruler' : i===0 ? 'best.0' : 'best.course2.'+i
-const best = sizes.map((_,i)=>picker||i===rulerLevel ? Number(get(bestKey(i)))||0 : 0)
+function bestKey(i){
+  const stage=sizes[i].stage
+  if(stage)return stage===1?'best.ruler':'best.ruler.'+stage
+  return i===0?'best.0':'best.course2.'+i
+}
+const best = sizes.map((spec,i)=>picker||spec.stage ? Number(get(bestKey(i)))||0 : 0)
 const names = sizes.map(s=>s.name || {square:'方形',octagon:'八边形',hex:'六边形'}[s.kind])
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
 const sound=new Sound(get('sound')!=='off')
@@ -76,7 +80,7 @@ for(const dialog of [menu,picker,modal].filter(Boolean)){
 }
 $('close-menu').onclick=$('close').onclick=()=>cancelDialog?.()
 if(picker)$('close-picker').onclick=$('close').onclick
-function message({title,info,icon='device',action,run,second,other,cancel,score}){
+function message({title,info,icon='device',action,run,second,other,cancel,score,showStars}){
   $('heading').textContent=title
   const body=$('info')
   body.textContent=info||''
@@ -84,6 +88,18 @@ function message({title,info,icon='device',action,run,second,other,cancel,score}
     const result=document.createElement('strong')
     result.textContent=score
     body.prepend(result)
+  }
+  if(showStars){
+    const result=document.createElement('div')
+    result.className='star-result'
+    result.setAttribute('role','img')
+    result.setAttribute('aria-label',starCount())
+    for(let i=0;i<game.stars.length;i++){
+      const star=$('collected').querySelector('svg').cloneNode(true)
+      if(i<ball.collected.size)star.classList.add('earned')
+      result.append(star)
+    }
+    body.append(result)
   }
   if(!info)body.append($('guide').content.cloneNode(true))
   modal.classList.toggle('guide',!info)
@@ -131,7 +147,7 @@ function catalog(back){
   })
   $('collections').replaceChildren(...[...groups.values()].reverse())
   $('ruler-card').onclick=invoke(()=>askSwitch(rulerLevel,back))
-  $('ruler-card').setAttribute('aria-current',game.level===rulerLevel?'step':'false')
+  $('ruler-card').setAttribute('aria-current',game.stage?'step':'false')
   $('ruler-best').textContent=best[rulerLevel]?'最佳 '+precise(best[rulerLevel]):'透明迷宫直尺'
   $('completion').textContent='已通过 '+levels.filter((_,i)=>best[i]).length+' / '+levels.length
   cancelDialog=invoke(back)
@@ -145,17 +161,34 @@ function askSwitch(i,back){
     sound.play('select',1,Math.min(1.5,.85+i*.08))
   }
   if(mode==='won')return start()
-  const classic=i===rulerLevel
-  message({title:classic?'切换到迷宫直尺？':'切换到第 '+(i+1)+' 关？',info:'本次进度会重置，最佳成绩会保留。',icon:classic?'ruler':'refresh',
+  const stage=sizes[i].stage
+  const title=stage&&!game.stage?'切换到迷宫直尺？':'切换到第 '+(stage||i+1)+' 关？'
+  message({title,info:'本次进度会重置，最佳成绩会保留。',icon:stage?'ruler':'refresh',
     action:'切换关卡',run:start,second:'留在本关',other:back,cancel:back})
 }
 
-const courseTitle=()=>game.level===rulerLevel?'迷宫直尺':'第 '+(game.level+1)+' 关'
+const courseTitle=()=>(game.stage?'迷宫直尺 · ':'')+'第 '+(game.stage||game.level+1)+' 关'
+const starCount=()=>'已收集 '+ball.collected.size+' / '+game.stars.length+' 颗星'
+function boardLabel(){
+  const title=game.stage?courseTitle():names[game.level]
+  $('board').setAttribute('aria-label',title+'，让钢珠滚进旗洞'+(game.stars.length?'，'+starCount():''))
+}
+for(const [j,spec] of rulers.entries()){
+  const button=document.createElement('button')
+  button.textContent='第 '+spec.stage+' 关'
+  const grid=document.createElement('small')
+  grid.textContent=spec.size+' × '+spec.height
+  button.append(grid)
+  button.onclick=invoke(()=>askSwitch(rulerLevel+j,openMenu))
+  $('stages').append(button)
+}
 function openMenu(){
   if(!['running','paused'].includes(mode)||document.querySelector('dialog[open]'))return
   pause()
   const record=best[game.level]
   $('personal-best').querySelector('span').textContent=record?precise(record):'—'
+  $('collected').hidden=!game.stars.length
+  $('collected').querySelector('span').textContent=ball.collected.size+' / '+game.stars.length
   selectControl(control)
   cancelDialog=invoke(resume)
   menu.showModal()
@@ -187,8 +220,13 @@ function rest(nextMode){
 function selectLevel(i,initial=false){
   if(ball)stop()
   game=maze(i)
+  const ruler=!!game.stage
+  $('stages').hidden=!ruler
+  for(const [j,button] of Array.from($('stages').children).entries()){
+    button.setAttribute('aria-current',j+1===game.stage?'step':'false')
+    button.disabled=j+1===game.stage
+  }
   if(picker){
-    const ruler=game.level===rulerLevel
     $('classic').disabled=$('levels').disabled=false
     $('classic').hidden=$('number').hidden=ruler
     $('number').textContent=ruler?'':game.level+1
@@ -196,15 +234,15 @@ function selectLevel(i,initial=false){
     $('level-label').textContent=ruler?'迷宫直尺':'选择关卡'
     $('levels').setAttribute('aria-label','选择关卡，当前'+courseTitle())
   }
-  scene.classList.toggle('classic',i===rulerLevel)
-  document.querySelector('meta[name=theme-color]').content=i===rulerLevel?'#e5f1f6':'#090c13'
+  scene.classList.toggle('classic',ruler)
+  document.querySelector('meta[name=theme-color]').content=ruler?'#e5f1f6':'#090c13'
   ball=newBall(game)
   lastHit=-Infinity
   elapsed=0
   time()
   painter.board(game)
   painter.ball(ball)
-  $('board').setAttribute('aria-label',names[i]+'，让钢珠滚进旗洞')
+  boardLabel()
   if(document.hidden)rest('suspended')
   else if(initial)calibrate(true)
   else resume()
@@ -292,7 +330,7 @@ if(picker){
 }
 $('reset').onclick=invoke(()=>{
   message({title:'重新开始？',info:'钢珠将回到起点，计时归零。',icon:'refresh',action:'重新开始',run:()=>{
-    elapsed=0;time();ball=newBall(game);painter.ball(ball);play(menuControl)
+    elapsed=0;time();ball=newBall(game);boardLabel();painter.ball(ball);play(menuControl)
   },second:'返回菜单',other:openMenu,cancel:openMenu})
 })
 $('help').onclick=invoke(()=>{
@@ -328,7 +366,11 @@ function update(now){
   const ox=ball.x,oy=ball.y
   let hardest=0
   for(let i=0;i<n;i++){
-    const {impact,won}=step(game,ball,x,y,dt/n)
+    const {impact,won,pickup}=step(game,ball,x,y,dt/n)
+    if(pickup){
+      sound.play('ready',.8,1.12+.1*ball.collected.size)
+      boardLabel()
+    }
     if(won)return finish(now)
     hardest=Math.max(hardest,impact)
   }
@@ -336,7 +378,7 @@ function update(now){
     lastHit=now
     sound.hit(hardest)
   }
-  if(painter.moved||ox!==ball.x||oy!==ball.y)painter.ball(ball)
+  if(painter.moved||ox!==ball.x||oy!==ball.y||ball.time>=painter.nextFrame)painter.ball(ball)
   request=requestAnimationFrame(update)
 }
 function finish(now){
@@ -354,10 +396,16 @@ function finish(now){
     if(ratio<1){request=requestAnimationFrame(sink);return}
     mode='won'
     const score={icon:'cup',score:precise(elapsed),info:record?'新纪录':'最佳用时 '+precise(best[i])}
-    if(i===rulerLevel){
-      const result=()=>message({...score,title:'成功入洞！',action:'再玩一次',run:()=>selectLevel(i),
-        second:picker?'选择关卡':null,other:()=>catalog(result)})
-      return result()
+    if(game.stage){
+      const last=game.stage===rulers.length
+      const complete=last&&rulers.every((_,j)=>best[rulerLevel+j])
+      const title=complete?'全部 '+rulers.length+' 关通过！':'第 '+game.stage+' 关通过！'
+      const replay=()=>selectLevel(i),advance=()=>selectLevel(last?rulerLevel:i+1)
+      const retry=last&&ball.collected.size<game.stars.length
+      const action=last?'从第一关开始':'下一关'
+      return message({...score,title,showStars:game.stars.length,
+        action:retry?'再玩一次':action,run:retry?replay:advance,
+        second:retry?action:'再玩一次',other:retry?advance:replay})
     }
     const all=levels.every((_,j)=>best[j]),complete=all&&first
     let next=(i+1)%levels.length

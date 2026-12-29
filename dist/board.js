@@ -1,9 +1,10 @@
 import {steelBall} from './steel.js'
 import {disk,stroke,outline,stock,lid,varnish,brassCatch,placeCatch} from './finish.js'
 import {W,VIEW,joinery,railCuts,pose,sideRenderer} from './volume.js'
-import {sizes,rulerLevel} from './world.js'
+import {sizes} from './world.js'
 import {winterArt} from './winter-art.js'
 import {rulerMetrics,rulerArt,rulerShine} from './ruler-art.js'
+import {rulerStars} from './ruler-stars.js'
 
 const CX=W/2,CY=CX
 const stops=(g,colors)=>{colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));return g}
@@ -86,7 +87,7 @@ function flag(c,x,y,s){
 // The physics radius and wall widths are measured in cells. Derive their
 // visible sizes with the exact same transform used for the board.
 export function boardMetrics(g) {
-  if(g.level===rulerLevel)return rulerMetrics(g)
+  if(g.stage)return rulerMetrics(g)
   const extent=Math.max(...g.border.map(([x,y])=>Math.max(Math.abs(x),Math.abs(y))))
   const rim=g.rim || (g.level<2 ? 59:49)
   const scale=(W/2-16-rim)/extent
@@ -143,7 +144,7 @@ export class Painter {
   board(g) {
     this.g=g;this.last=null
     const c=this.c,f=this.f
-    this.ruler=g.level===rulerLevel
+    this.ruler=!!g.stage
     // Crop the unused sides of the ruler's stationary print layer to give
     // the millimetre ticks double resolution without a full 2x square.
     const h=this.ruler?W*2:W
@@ -157,6 +158,8 @@ export class Painter {
     const {rim,scale:k,cx,cy}=boardMetrics(g)
     this.k=k
     const unit=this.unit=([x,y])=>[x*k+cx,y*k+cy]
+    this.stars=g.stars.length?rulerStars(g,unit,k):null
+    this.nextFrame=Infinity
     const border=g.border.map(unit), w=g.wr*k
     const rails=railCuts(g,unit)
     const path=new Path2D()
@@ -277,6 +280,7 @@ export class Painter {
       disk(c,x,y,r+(this.ruler?1.9:.9),'#030810c0')
       this.steel(c,this.view,cx,cy,radius,x,y,r,v)
     }
+    if(this.stars)this.nextFrame=this.stars(c,this.view,v,this.reduce.matches)
     if(!this.ruler){
       const [fx,fy,fs]=this.view.project(...this.unit(g.end),0)
       flag(c,fx,fy,fs*k/110)
