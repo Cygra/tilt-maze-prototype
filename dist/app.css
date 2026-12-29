@@ -34,6 +34,9 @@ main{
   border:1px solid #8cbbd380;box-shadow:0 2px 5px #31587918,inset 0 1px 0 white
 }
 #open-menu svg{width:25px;height:25px}
+#startup,noscript{position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%,-50%);width:min(90vw,360px);padding:24px;border-radius:22px;background:#f7fcff;color:#15364f;text-align:center;box-shadow:0 12px 40px #133e5e30}
+#startup strong{font-size:20px}
+#startup p{color:#375870;overflow-wrap:anywhere;font-size:15px;line-height:1.5}
 #board{width:100%;aspect-ratio:1;position:relative;pointer-events:none;isolation:isolate}
 #board:before{content:'';position:absolute;inset:-12%;background:radial-gradient(ellipse,rgba(172,144,104,.19),#d6974e0b 50%,transparent 72%)}
 #board:after{content:'';position:absolute;z-index:-1;left:5%;width:90%;height:15%;bottom:-6%;border-radius:50%;background:radial-gradient(ellipse closest-side,#000c,#0005 52%,transparent);filter:blur(7px)}

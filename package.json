@@ -3,10 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:pages": "node scripts/build-pages.mjs",
     "test": "node --test tests/*.mjs",
+    "test:startup": "npm run build:pages && node scripts/check-startup.mjs",
     "test:ui": "node scripts/check-ui.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.25.10",
     "playwright-core": "1.66.1"
   }
 }

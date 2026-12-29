@@ -18,5 +18,6 @@
 
 - 使用 Node.js 20 或更新版本执行 `npm test`，检查三关直尺的 28 条路线、集齐 5 颗星的路线、碰撞、投影、反光和手势。原有八关的 51 条路线仍会参加回归测试。
 - 安装 Google Chrome，执行 `npm ci` 和 `npm run test:ui` 检查网页交互、声音和屏幕布局。截图写入 `artifacts/`。传感器读数由测试模拟。
+- 执行 `npm run test:startup` 检查发布版在其他资源全部不可用时能否仅凭 HTML 绘制三关，并验证启动报错后的重新加载。启动失败时，页面会显示错误信息，点「重新加载」可用新地址重新请求页面。
 - 原有八关及成绩暂时保留。移除 `dist/index.html` 中 `#scene` 的 `data-ruler-only` 属性即可恢复选关入口。本地界面测试会单独验证这项配置。
-- 推送到 `main` 后，GitHub Actions 运行 `npm test` 并发布 `dist/`。网页无需构建或运行时 npm 依赖。
+- 本地开发仍可直接使用 `dist/`。推送到 `main` 后，GitHub Actions 安装依赖、运行 `npm test` 和 `npm run build:pages`，发布 `artifacts/pages/`。发布版将启动脚本和样式内嵌到同一个 HTML 中，避免手机混用不同版本的缓存。音效仍在首次交互后加载。

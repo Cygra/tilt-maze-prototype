@@ -11,7 +11,16 @@ export function rulerMetrics(g){
 
 function round(x,y,w,h,r){
   const p=new Path2D()
-  p.roundRect(x,y,w,h,r)
+  if(p.roundRect)p.roundRect(x,y,w,h,r)
+  else{
+    // Older iOS WebViews provide Path2D.arcTo but lack roundRect.
+    p.moveTo(x+r,y)
+    p.arcTo(x+w,y,x+w,y+h,r)
+    p.arcTo(x+w,y+h,x,y+h,r)
+    p.arcTo(x,y+h,x,y,r)
+    p.arcTo(x,y,x+w,y,r)
+    p.closePath()
+  }
   return p
 }
 function paint(c,p,color){

@@ -119,5 +119,35 @@
     </div>
   </div>
 </dialog>
+<noscript>请在浏览器中启用 JavaScript 后重新打开迷宫。</noscript>
+<div id="startup" role="alert" hidden>
+  <strong>迷宫还没加载好</strong>
+  <p>请检查网络连接后重试。</p>
+  <button class="primary">重新加载</button>
+</div>
+<script>
+// Keep recovery independent of module download, parsing and canvas setup.
+(() => {
+  const panel = document.getElementById('startup')
+  const timeout = setTimeout(() => { panel.hidden = false }, 8000)
+  function failed(event) {
+    if (event.target !== window && event.target.tagName !== 'SCRIPT') return
+    panel.querySelector('strong').textContent = '迷宫启动失败'
+    panel.querySelector('p').textContent = event.message || '游戏脚本加载失败，请重新加载。'
+    panel.hidden = false
+  }
+  window.addEventListener('error', failed, true)
+  panel.querySelector('button').onclick = () => {
+    const url = new URL(location.href)
+    url.searchParams.set('retry', Date.now())
+    location.replace(url)
+  }
+  panel.addEventListener('ready', () => {
+    clearTimeout(timeout)
+    window.removeEventListener('error', failed, true)
+    panel.remove()
+  })
+})()
+</script>
 <script type="module" src="app.js"></script>
 </body></html>

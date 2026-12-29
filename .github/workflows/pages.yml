@@ -16,10 +16,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - run: npm ci
       - run: npm test
+      - run: npm run build:pages
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: artifacts/pages
   deploy:
     needs: test
     runs-on: ubuntu-latest

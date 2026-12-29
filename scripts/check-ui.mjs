@@ -9,12 +9,22 @@ const url=process.env.MAZE_URL || 'https://local.test/tilt-maze-prototype/'
 await mkdir('artifacts',{recursive:true})
 const errors=[]
 const browser=await chromium.launch({channel:'chrome'})
-async function open(options={},prepare,withCourses=false){
+async function open(options={},prepare,withCourses=false,observePainter=false){
   const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',...options})
   page.setDefaultTimeout(10000)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url()+' '+r.status())})
   if(!process.env.MAZE_URL)await serveGame(page,url,withCourses)
+  else if(observePainter){
+    // The release has no separate module instance to import. Only the drag
+    // solver needs a handle to the class inside its copy of the inline game.
+    await page.route(url,async route=>{
+      const response=await route.fetch()
+      const html=await response.text()
+      const body=html.replace('<script type="module">','<script type="module">\nwindow.getPainter=()=>Painter;\n')
+      await route.fulfill({response,body})
+    })
+  }
   await page.addInitScript(()=>{
     // Observe real buffer playback without substituting an audio implementation.
     window.played=[]
@@ -73,7 +83,7 @@ async function solve(page,collect=false){
   await page.mouse.move(160,320)
   await page.mouse.down()
   await page.evaluate(async collect=>{
-    const {Painter}=await import('./board.js')
+    const Painter=window.getPainter?.()||(await import('./board.js')).Painter
     const draw=Painter.prototype.ball
     const scene=document.getElementById('scene')
     let path
@@ -207,7 +217,7 @@ async function checkClean(page){
 }
 
 async function ruler(){
-  const page=await open({deviceScaleFactor:2},()=>localStorage.setItem('tilt.v1.best.0','12.5'))
+  const page=await open({deviceScaleFactor:2},()=>localStorage.setItem('tilt.v1.best.0','12.5'),false,true)
   assert.equal(await page.getAttribute('#board','data-kind'),'ruler')
   assert.equal(await page.locator('#levels,#classic,#picker,.course').count(),0)
   assert.equal(await page.isVisible('#personal-best'),false)
